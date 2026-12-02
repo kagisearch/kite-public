@@ -4215,7 +4215,8 @@
       "https://www.reddit.com/r/Ethereum.rss",
       "https://revuo-xmr.com/atom.xml",
       "https://www.theblock.co/rss.xml",
-      "https://thecurrencyanalytics.com/feed"
+      "https://thecurrencyanalytics.com/feed",
+      "https://optimistfi.com/perps/feed.xml?src=kagi"
     ]
   },
   "Cybersecurity": {
@@ -5866,7 +5867,8 @@
       "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=21324812",
       "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/investing/",
       "https://www.thehindubusinessline.com/markets/feeder/default.rss",
-      "https://www.wealthmanagement.com/rss.xml"
+      "https://www.wealthmanagement.com/rss.xml",
+      "https://optimistfi.com/perps/feed.xml?src=kagi"
     ]
   },
   "Finland": {
