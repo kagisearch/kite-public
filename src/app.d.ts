@@ -14,7 +14,10 @@ declare global {
 			locale?: string;
 			strings?: Record<string, string>;
 		}
-		interface PageState {}
+		interface PageState {
+			/** The URL shown for this history entry, set by shallow routing (KNEWS-512). */
+			appUrl?: string;
+		}
 		interface Platform {}
 	}
 
@@ -100,6 +103,13 @@ declare global {
 		accountType: string;
 		kagiToken?: string;
 	}
+
+	/**
+	 * The part of Session the browser gets via page data. Never add `token` or
+	 * `kagiToken`: page data is readable by any script on the page, which would
+	 * undo the httpOnly cookies (KNEWS-540).
+	 */
+	type ClientSession = Pick<Session, 'id' | 'loggedIn' | 'subscription'>;
 
 	// Kagi API response types
 	interface KagiSubscriptionResponse {

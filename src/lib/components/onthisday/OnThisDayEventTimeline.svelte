@@ -1,6 +1,7 @@
 <script lang="ts">
 import { s } from '$lib/client/localization.svelte';
 import type { FilteredOnThisDayEvent } from '$lib/utils/contentFilter';
+import { sanitizeOnThisDayHtml } from '$lib/utils/onThisDayHtml';
 
 interface Props {
 	events: FilteredOnThisDayEvent[];
@@ -53,9 +54,9 @@ function revealEvent(index: number) {
 				<!-- Text -->
 				<div class="mt-2 pl-6 md:mt-0 md:pl-0">
 					<span class="text-sm text-primary-700" dir="auto">
-						{@html event.content.replace(
-							/href=/g,
-							'class="underline text-primary-800 hover:text-primary-600 cursor-pointer transition-colors" href=',
+						{@html sanitizeOnThisDayHtml(
+							event.content,
+							'underline text-primary-800 hover:text-primary-600 cursor-pointer transition-colors',
 						)}
 					</span>
 				</div>

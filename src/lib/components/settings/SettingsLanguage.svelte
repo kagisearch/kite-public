@@ -7,11 +7,20 @@ import {
 } from '$lib/data/settings.svelte';
 import DataLanguageSelector from './snippets/DataLanguageSelector.svelte';
 import LanguageSelector from './snippets/LanguageSelector.svelte';
-import { IconInfoCircle, IconSparkles } from '@tabler/icons-svelte';
+import SegmentedControl from './ui/SegmentedControl.svelte';
+import SettingRow from './ui/SettingRow.svelte';
+import SettingsSection from './ui/SettingsSection.svelte';
+import {
+	IconBook,
+	IconChevronDown,
+	IconLanguage,
+	IconNews,
+	IconSparkles,
+} from '@tabler/icons-svelte';
 import { getContext } from 'svelte';
 
 // Get session from context to check subscription
-const session = getContext<Session | null>('session');
+const session = getContext<ClientSession | null>('session');
 const isSubscriber = $derived(session?.subscription === true);
 
 // Reading level options for global setting
@@ -74,8 +83,27 @@ const categoryReadingLevels: {
 	},
 ];
 
+// Segmented-control options; the sparkle marks the simplified levels
+const globalLevelOptions = $derived(
+	globalReadingLevels.map((level) => ({
+		value: level.value,
+		label: s(level.labelKey) || level.fallback,
+		title: level.description,
+		icon: level.value !== 'normal' ? IconSparkles : undefined,
+	})),
+);
+
+const categoryLevelOptions = $derived(
+	categoryReadingLevels.map((level) => ({
+		value: level.value,
+		label: s(level.labelKey) || level.fallback,
+		title: level.description,
+		icon: level.value !== 'normal' && level.value !== 'use-global' ? IconSparkles : undefined,
+	})),
+);
+
 // Categories that don't support simplification
-const unsimplifiableCategories = ['onthisday'];
+const unsimplifiableCategories = ['onthisday', 'comingup'];
 
 // Get all enabled categories sorted by order (excluding unsimplifiable ones)
 const enabledCategories = $derived.by(() => {
@@ -117,208 +145,161 @@ const hasAnySimplification = $derived(
 	readingLevelSettings.global !== 'normal' || overrideCount > 0,
 );
 
-// Get display label for a reading level
-function getLevelLabel(level: ReadingLevel): string {
+// What the chosen default level means, under the picker
+function levelHint(level: ReadingLevel): string {
 	switch (level) {
 		case 'very-simple':
-			return s('story.simplify.verySimple') || 'Very Simple';
+			return (
+				s('settings.readingLevel.info.verySimpleDescription') ||
+				'Basic vocabulary and short sentences (A2). Ideal for language learners.'
+			);
 		case 'simple':
-			return s('story.simplify.simple') || 'Simple';
+			return (
+				s('settings.readingLevel.info.simpleDescription') ||
+				'Clear language at an intermediate level (B1). Good for general readers.'
+			);
 		default:
-			return s('story.simplify.normal') || 'Normal';
+			return (
+				s('settings.readingLevel.global.description') ||
+				'This applies to all categories unless you set a specific level below.'
+			);
 	}
 }
+// Per-category reading levels fold away until asked for; they start open when
+// some are set, and the reader can still fold them.
+let showCategoryLevels = $state(readingLevelSettings.getCategoriesWithOverrides().length > 0);
 </script>
 
-<div class="space-y-8">
-	<!-- Language Settings Section -->
-	<div class="space-y-4">
-		<h3 class="text-base font-bold text-primary">
-			{s('settings.subsections.localization') || 'Language & Region'}
-		</h3>
-		<div class="space-y-4 ps-2">
-			<!-- UI Language Setting -->
-			<LanguageSelector showTooltip={true} showLoadingSpinner={true} />
+<SettingsSection
+	title={s('settings.subsections.localization') || 'Language & Region'}
+	icon={IconLanguage}
+>
+	<LanguageSelector showLoadingSpinner={true} settingRow />
+</SettingsSection>
 
-			<!-- Data Language Setting -->
-			<DataLanguageSelector
-				showTooltip={true}
-				showLoadingSpinner={true}
-				showTranslateLink={true}
-				showEnglishOnlyNotice={true}
-			/>
-		</div>
+<SettingsSection
+	title={s('settings.dataLanguage.label') || 'Content Language'}
+	icon={IconNews}
+	headingId="content-language-heading"
+>
+	<div class="mt-3">
+		<DataLanguageSelector
+			showLoadingSpinner={true}
+			showTranslateLink={true}
+			settingRow
+			labelledby="content-language-heading"
+		/>
 	</div>
+</SettingsSection>
 
-	<!-- Reading Level Section -->
+<SettingsSection
+	title={s('settings.readingLevel.title') || 'Reading Level'}
+	icon={IconBook}
+	description={isSubscriber
+		? s('settings.readingLevel.info.howItWorks') ||
+			'When you open a story, the content will be automatically simplified to your chosen reading level. You can still manually change the level for any story.'
+		: undefined}
+>
+	{#snippet actions()}
+		{#if isSubscriber && hasAnySimplification}
+			<button
+				onclick={() => readingLevelSettings.resetAll()}
+				class="text-sm text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+			>
+				{s('settings.readingLevel.resetAll') || 'Reset all'}
+			</button>
+		{/if}
+	{/snippet}
+
 	{#if isSubscriber}
-		<div class="space-y-4">
-			<h3 class="text-base font-bold text-primary">
-				{s('settings.readingLevel.title') || 'Reading Level'}
-			</h3>
+		<SettingRow
+			label={s('settings.readingLevel.global.label') || 'Default Reading Level'}
+			description={levelHint(readingLevelSettings.global)}
+			labelId="reading-level-global-label"
+			wide
+		>
+			<SegmentedControl
+				value={readingLevelSettings.global}
+				options={globalLevelOptions}
+				labelledby="reading-level-global-label"
+				onChange={(value) => (readingLevelSettings.global = value)}
+			/>
+		</SettingRow>
 
-			<div class="ps-2 space-y-6">
-				<!-- Tab Description -->
-				<p class="text-sm text-primary-600">
-					{s('settings.readingLevel.tab.description') ||
-						'Set a default reading level for all stories. You can also customize the level for specific categories.'}
-				</p>
-
-				<!-- Global Reading Level -->
-				<div>
-					<div class="flex items-center justify-between mb-2">
-						<h4 class="text-sm font-medium text-primary">
-							{s('settings.readingLevel.global.label') || 'Default Reading Level'}
-						</h4>
-						{#if hasAnySimplification}
-							<button
-								onclick={() => readingLevelSettings.resetAll()}
-								class="text-sm text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-							>
-								{s('settings.readingLevel.resetAll') || 'Reset all'}
-							</button>
-						{/if}
-					</div>
-					<p class="mb-3 text-xs text-primary-600">
-						{s('settings.readingLevel.global.description') ||
-							'This applies to all categories unless you set a specific level below.'}
-					</p>
-					<div class="flex items-center gap-2">
-						{#each globalReadingLevels as level}
-							<button
-								onclick={() => (readingLevelSettings.global = level.value)}
-								class="px-4 py-2 text-sm rounded-lg transition-colors {readingLevelSettings.global ===
-								level.value
-									? 'bg-purple-100 dark:bg-purple-900 text-accent-links font-medium'
-									: 'bg-primary-50 text-primary-600 hover:bg-primary-100'}"
-								title={level.description}
-							>
-								{#if level.value !== 'normal'}
-									<IconSparkles size={14} class="inline me-1.5 -mt-0.5" />
-								{/if}
-								{s(level.labelKey) || level.fallback}
-							</button>
-						{/each}
-					</div>
-				</div>
-
-				<!-- Category Overrides -->
-				<div class="pt-4 border-t border-primary-100">
-					<div class="flex items-center justify-between mb-2">
-						<h4 class="text-sm font-medium text-primary">
-							{s('settings.readingLevel.categories.label') || 'Category Overrides'}
-						</h4>
-						{#if overrideCount > 0}
-							<button
-								onclick={() => readingLevelSettings.clearAllOverrides()}
-								class="text-sm text-primary-600 hover:text-primary-700"
-							>
-								{s('settings.readingLevel.clearOverrides') || 'Clear overrides'}
-							</button>
-						{/if}
-					</div>
-					<p class="mb-4 text-xs text-primary-600">
-						{s('settings.readingLevel.categories.description') ||
-							'Override the default level for specific categories. Categories set to "Global" will use your default setting above.'}
-					</p>
-
-					{#if enabledCategories.length === 0}
-						<p class="text-sm text-primary-600 italic">
-							{s('settings.readingLevel.noCategories') ||
-								'No categories enabled. Enable categories in the Categories tab.'}
-						</p>
-					{:else}
-						<div class="space-y-2">
-							{#each enabledCategories as category}
-								{@const currentOverride = getCategoryOverride(category.id)}
-								{@const effectiveLevel = readingLevelSettings.getForCategory(category.id)}
-								<div
-									class="flex items-center justify-between py-2 border-b border-primary-50 last:border-b-0"
-								>
-									<div class="flex items-center gap-2">
-										<span class="text-sm font-medium text-primary-700 capitalize">
-											{category.name}
-										</span>
-										{#if effectiveLevel && effectiveLevel !== 'normal'}
-											<span
-												class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-900 text-accent-links"
-											>
-												<IconSparkles size={12} class="me-1" />
-												{getLevelLabel(effectiveLevel)}
-												{#if currentOverride === 'use-global'}
-													<span class="ms-1 opacity-70"
-														>({s('settings.readingLevel.fromGlobal') || 'global'})</span
-													>
-												{/if}
-											</span>
-										{/if}
-									</div>
-									<div class="flex items-center gap-1">
-										{#each categoryReadingLevels as level}
-											<button
-												onclick={() => setCategoryLevel(category.id, level.value)}
-												class="px-2.5 py-1 text-xs rounded-md transition-colors {currentOverride ===
-												level.value
-													? 'bg-purple-100 dark:bg-purple-900 text-accent-links'
-													: 'bg-primary-50 text-primary-600 hover:bg-primary-100'}"
-												title={level.description}
-											>
-												{s(level.labelKey) || level.fallback}
-											</button>
-										{/each}
-									</div>
-								</div>
-							{/each}
-						</div>
-					{/if}
-				</div>
-
-				<!-- Info Section -->
-				<div class="pt-4 border-t border-primary-100">
-					<div class="flex items-start gap-3 text-sm text-primary-600">
-						<IconInfoCircle size={18} class="shrink-0 mt-0.5" />
-						<div class="space-y-2">
-							<p>
-								{s('settings.readingLevel.info.howItWorks') ||
-									'When you open a story, the content will be automatically simplified to your chosen reading level. You can still manually change the level for any story.'}
-							</p>
-							<p>
-								<strong>{s('story.simplify.simple') || 'Simple'}</strong>: {s(
-									'settings.readingLevel.info.simpleDescription',
-								) || 'Clear language at an intermediate level (B1). Good for general readers.'}
-							</p>
-							<p>
-								<strong>{s('story.simplify.verySimple') || 'Very Simple'}</strong>: {s(
-									'settings.readingLevel.info.verySimpleDescription',
-								) || 'Basic vocabulary and short sentences (A2). Ideal for language learners.'}
-							</p>
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
-	{:else}
-		<!-- Non-subscriber message -->
-		<div class="space-y-4">
-			<h3 class="text-base font-bold text-primary">
-				{s('settings.readingLevel.title') || 'Reading Level'}
-			</h3>
-			<div class="ps-2">
-				<div class="rounded-lg border border-primary-100 bg-primary-25 p-4 dark:bg-graphite-850/50">
-					<p class="text-sm text-primary-600">
-						{s('settings.readingLevel.subscriberOnly') ||
-							'Reading level simplification is available for Kagi subscribers. Upgrade to automatically simplify articles to your preferred reading level.'}
-					</p>
-					<a
-						href="https://kagi.com/settings?p=billing"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="mt-3 inline-block text-sm text-accent-links hover:opacity-80"
+		<SettingRow
+			label={s('settings.readingLevel.categories.label') || 'Category Overrides'}
+			description={s('settings.readingLevel.categories.description') ||
+				'Override the default level for specific categories. Categories set to "Global" will use your default setting above.'}
+			labelId="reading-level-categories-label"
+		>
+			{#snippet badge()}
+				{#if overrideCount > 0}
+					<span
+						class="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700 tabular-nums"
+						>{overrideCount}</span
 					>
-						{s('settings.readingLevel.upgrade') || 'Upgrade to Kagi'}
-					</a>
-				</div>
+				{/if}
+			{/snippet}
+			<button
+				type="button"
+				onclick={() => (showCategoryLevels = !showCategoryLevels)}
+				aria-expanded={showCategoryLevels}
+				aria-controls="reading-level-categories"
+				aria-labelledby="reading-level-categories-label"
+				class="rounded-full p-1.5 text-primary-600 hover:bg-primary-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+			>
+				<IconChevronDown
+					size={20}
+					class="transition-transform {showCategoryLevels ? 'rotate-180' : ''}"
+					aria-hidden="true"
+				/>
+			</button>
+		</SettingRow>
+
+		{#if showCategoryLevels}
+			<div id="reading-level-categories" class="ps-4">
+				{#if overrideCount > 0}
+					<div class="flex justify-end pt-2">
+						<button
+							onclick={() => readingLevelSettings.clearAllOverrides()}
+							class="text-sm text-primary-600 hover:text-primary-700"
+						>
+							{s('settings.readingLevel.clearOverrides') || 'Clear overrides'}
+						</button>
+					</div>
+				{/if}
+				{#if enabledCategories.length === 0}
+					<p class="py-4 text-sm text-primary-600 italic">
+						{s('settings.readingLevel.noCategories') ||
+							'No categories enabled. Enable categories in the Categories tab.'}
+					</p>
+				{:else}
+					{#each enabledCategories as category}
+						{@const currentOverride = getCategoryOverride(category.id)}
+						<SettingRow label={category.name} labelId="reading-level-{category.id}-label" wide>
+							<SegmentedControl
+								value={currentOverride}
+								options={categoryLevelOptions}
+								labelledby="reading-level-{category.id}-label"
+								onChange={(value) => setCategoryLevel(category.id, value)}
+							/>
+						</SettingRow>
+					{/each}
+				{/if}
 			</div>
-		</div>
+		{/if}
+	{:else}
+		<p class="mt-1 text-xs leading-[1.6] text-primary-600">
+			{s('settings.readingLevel.subscriberOnly') ||
+				'Reading level simplification is available for Kagi subscribers. Upgrade to automatically simplify articles to your preferred reading level.'}
+		</p>
+		<a
+			href="https://kagi.com/settings?p=billing"
+			target="_blank"
+			rel="noopener noreferrer"
+			class="mt-3 inline-flex items-center rounded-full border border-primary-400 px-4 py-1.5 text-sm whitespace-nowrap text-primary transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+		>
+			{s('settings.readingLevel.upgrade') || 'Upgrade to Kagi'}
+		</a>
 	{/if}
-</div>
+</SettingsSection>

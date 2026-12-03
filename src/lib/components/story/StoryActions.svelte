@@ -58,7 +58,11 @@ const navigationParams = $derived.by(() => {
 		{#if !settingsLock.getManagedOption('hideShareButton')}
 			<ShareButton
 				title={story.title}
-				description={story.short_summary}
+				description={story.spoiler?.spoils
+					? [s('story.spoiler.label', { work: story.spoiler.spoils }), story.spoiler.reason]
+							.filter(Boolean)
+							.join('. ')
+					: story.short_summary}
 				batchId={navigationParams.batchId || ''}
 				categoryId={navigationParams.categoryId || ''}
 				storyIndex={navigationParams.storyIndex}

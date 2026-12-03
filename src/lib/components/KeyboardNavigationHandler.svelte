@@ -153,8 +153,8 @@ function handleGlobalKeyDown(event: KeyboardEvent) {
 		return;
 	}
 
-	// Don't handle story navigation shortcuts on OnThisDay page
-	if (currentCategory === 'onthisday') {
+	// Don't handle story navigation shortcuts on the OnThisDay and Coming Up pages
+	if (currentCategory === 'onthisday' || currentCategory === 'comingup') {
 		return;
 	}
 

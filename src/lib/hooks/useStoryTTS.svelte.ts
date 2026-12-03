@@ -6,7 +6,9 @@ import {
 } from '$lib/client/speech-utils';
 import { sections } from '$lib/stores/sections.svelte.js';
 import { ttsManager } from '$lib/stores/ttsManager.svelte';
+import type { Story } from '$lib/types';
 import { extractStoryText } from '$lib/utils/storyTextExtractor';
+import { storyTextLanguage } from '$lib/utils/storyTextLanguage';
 
 // Generate unique ID for each TTS instance
 let instanceCounter = 0;
@@ -71,7 +73,7 @@ export function useStoryTTS(getStory: () => Record<string, unknown> | null) {
 		}
 		const enabledSections = getEnabledSections();
 		const text = extractStoryText(story, enabledSections);
-		const language = (story.sourceLanguage as string) || 'en';
+		const language = storyTextLanguage(story as Partial<Story>);
 		const voice = getVoice();
 
 		try {
@@ -96,7 +98,7 @@ export function useStoryTTS(getStory: () => Record<string, unknown> | null) {
 		}
 		const enabledSections = getEnabledSections();
 		const text = extractStoryText(story, enabledSections);
-		const language = (story.sourceLanguage as string) || 'en';
+		const language = storyTextLanguage(story as Partial<Story>);
 		const voice = getVoice();
 
 		try {

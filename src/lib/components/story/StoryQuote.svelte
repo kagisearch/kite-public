@@ -2,6 +2,7 @@
 import { s } from '$lib/client/localization.svelte';
 import type { Article } from '$lib/types';
 import { type CitationMapping, replaceWithNumberedCitations } from '$lib/utils/citationContext';
+import { safeHref } from '$lib/utils/safeHref';
 import CitationText from './CitationText.svelte';
 import SelectableText from './SelectableText.svelte';
 
@@ -79,7 +80,7 @@ const displayQuote = $derived.by(() => {
 	     punctuation stranded at the start of the line (KNEWS-453). -->
 	<blockquote dir="auto" class="text-base text-black dark:text-white mb-2 first-letter-capitalize">
 		<span class="italic" aria-hidden="true">"</span>{#if sourceUrl}<a
-				href={sourceUrl}
+				href={safeHref(sourceUrl)}
 				target="_blank"
 				rel="noopener noreferrer"
 				aria-label={`Read full quote${author ? ` from ${author}` : ''}${attribution ? ` - ${attribution}` : ''} at ${sourceDomain || 'source'}`}

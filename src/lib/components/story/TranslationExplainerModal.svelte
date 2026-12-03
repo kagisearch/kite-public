@@ -30,6 +30,13 @@ const humanLanguageName = $derived.by(() => {
 	return m?.[1] ?? entry.name;
 });
 
+// Bar fills for the illustration's two layers: a neutral "source" pass and the
+// brand-purple "target" pass that the wavefront reveals over it.
+const sourceBar = 'bg-graphite-300 dark:bg-graphite-600';
+const targetBar = 'bg-purple-600 dark:bg-purple-400';
+// Short language code shown on the "translated" pill (e.g. ET, PT-BR).
+const targetCode = $derived((targetLanguageName ?? '').toUpperCase());
+
 function handleKeydown(e: KeyboardEvent) {
 	if (e.key === 'Escape') {
 		onClose();
@@ -99,7 +106,7 @@ $effect(() => {
 			>
 				<div class="flex items-center justify-between p-4 border-b border-primary-100">
 					<div class="flex items-center gap-2">
-						<IconLanguage size={20} class="text-blue-500" />
+						<IconLanguage size={20} class="text-purple-600 dark:text-purple-400" />
 						<h2 id="translation-explainer-title" class="text-lg font-semibold text-primary">
 							{s('translation.explainer.title') || 'On-demand translation'}
 						</h2>
@@ -114,233 +121,93 @@ $effect(() => {
 					</button>
 				</div>
 
-				<!-- A miniature representation of an actual Kagi News story, with
-					 its real sections (title, summary, talking points, perspectives).
-					 Sections start in the source language and flip to the target
-					 language one at a time, matching how on-demand SSE fills the
-					 fields in. -->
-				<div class="flex justify-center pt-5 pb-2" aria-hidden="true">
-					<svg class="story-illustration" viewBox="0 0 320 200" width="320" height="200">
-						<rect x="8" y="8" width="304" height="184" rx="10" class="story-card" />
-
+				<!-- A miniature Kagi News story used purely as an illustration. Two
+					 identical layers are stacked: a neutral "source" pass underneath and
+					 the brand-purple "target" pass on top. One wavefront sweeps top to
+					 bottom, revealing the purple layer the way on-demand SSE fills the
+					 real fields in, then softly dissolves back and loops. -->
+				{#snippet storyCard(translated: boolean)}
+					{@const bar = translated ? targetBar : sourceBar}
+					<div
+						class="ti-surface absolute inset-0 flex flex-col gap-3 rounded-xl border border-primary-100 bg-primary-25 p-4 dark:bg-primary-50"
+					>
 						<!-- Title -->
-						<rect
-							class="field-source field-source-title"
-							x="22"
-							y="22"
-							width="240"
-							height="9"
-							rx="3"
-						/>
-						<rect
-							class="field-target field-target-title"
-							x="22"
-							y="22"
-							width="220"
-							height="9"
-							rx="3"
-						/>
+						<div class="h-2.5 w-[72%] rounded-full {bar}"></div>
 
 						<!-- Short summary -->
-						<rect
-							class="field-source field-source-summary-1"
-							x="22"
-							y="42"
-							width="266"
-							height="5"
-							rx="2"
-						/>
-						<rect
-							class="field-source field-source-summary-2"
-							x="22"
-							y="52"
-							width="200"
-							height="5"
-							rx="2"
-						/>
-						<rect
-							class="field-target field-target-summary-1"
-							x="22"
-							y="42"
-							width="266"
-							height="5"
-							rx="2"
-						/>
-						<rect
-							class="field-target field-target-summary-2"
-							x="22"
-							y="52"
-							width="200"
-							height="5"
-							rx="2"
-						/>
+						<div class="space-y-1.5">
+							<div class="h-1.5 w-full rounded-full {bar}"></div>
+							<div class="h-1.5 w-[82%] rounded-full {bar}"></div>
+						</div>
 
-						<text
-							x="22"
-							y="76"
-							font-size="8"
-							font-weight="600"
-							class="section-label"
-							letter-spacing="0.5">TALKING POINTS</text
+						<!-- Highlights -->
+						<div class="space-y-2">
+							<div class="text-[8px] font-semibold uppercase tracking-wider text-primary-400">
+								{s('section.highlights') || 'Highlights'}
+							</div>
+							<div class="flex items-center gap-2">
+								<div class="h-1 w-1 flex-none rounded-full bg-primary-300"></div>
+								<div class="h-1 w-[88%] rounded-full {bar}"></div>
+							</div>
+							<div class="flex items-center gap-2">
+								<div class="h-1 w-1 flex-none rounded-full bg-primary-300"></div>
+								<div class="h-1 w-[80%] rounded-full {bar}"></div>
+							</div>
+							<div class="flex items-center gap-2">
+								<div class="h-1 w-1 flex-none rounded-full bg-primary-300"></div>
+								<div class="h-1 w-[64%] rounded-full {bar}"></div>
+							</div>
+						</div>
+
+						<!-- Perspectives -->
+						<div class="space-y-2">
+							<div class="text-[8px] font-semibold uppercase tracking-wider text-primary-400">
+								{s('section.perspectives') || 'Perspectives'}
+							</div>
+							<div class="grid grid-cols-2 gap-2">
+								<div
+									class="space-y-1.5 rounded-md border border-primary-100 bg-primary-50 p-2 dark:bg-primary-70"
+								>
+									<div class="h-1 w-full rounded-full {bar}"></div>
+									<div class="h-1 w-[70%] rounded-full {bar}"></div>
+								</div>
+								<div
+									class="space-y-1.5 rounded-md border border-primary-100 bg-primary-50 p-2 dark:bg-primary-70"
+								>
+									<div class="h-1 w-full rounded-full {bar}"></div>
+									<div class="h-1 w-[60%] rounded-full {bar}"></div>
+								</div>
+							</div>
+						</div>
+
+						<!-- Language pill: muted on the source pass, brand-purple on the target pass -->
+						<div
+							class="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-semibold {translated
+								? 'bg-purple-600 text-white dark:bg-purple-500'
+								: 'bg-primary-100 text-primary-400'}"
 						>
+							<IconLanguage size={10} stroke={2} />
+							<!-- The source pill holds a bar as wide as the code, so the two pills
+								 line up and the dissolve shows no ghost of the wider one. -->
+							{#if targetCode}<span
+									class={translated ? '' : 'rounded-sm bg-primary-200 text-transparent'}
+									>{targetCode}</span
+								>{/if}
+						</div>
+					</div>
+				{/snippet}
 
-						<!-- Bullets -->
-						<circle cx="26" cy="86" r="2" class="bullet" />
-						<rect
-							class="field-source field-source-point-1"
-							x="34"
-							y="84"
-							width="230"
-							height="4"
-							rx="2"
-						/>
-						<rect
-							class="field-target field-target-point-1"
-							x="34"
-							y="84"
-							width="230"
-							height="4"
-							rx="2"
-						/>
-
-						<circle cx="26" cy="98" r="2" class="bullet" />
-						<rect
-							class="field-source field-source-point-2"
-							x="34"
-							y="96"
-							width="210"
-							height="4"
-							rx="2"
-						/>
-						<rect
-							class="field-target field-target-point-2"
-							x="34"
-							y="96"
-							width="210"
-							height="4"
-							rx="2"
-						/>
-
-						<circle cx="26" cy="110" r="2" class="bullet" />
-						<rect
-							class="field-source field-source-point-3"
-							x="34"
-							y="108"
-							width="180"
-							height="4"
-							rx="2"
-						/>
-						<rect
-							class="field-target field-target-point-3"
-							x="34"
-							y="108"
-							width="180"
-							height="4"
-							rx="2"
-						/>
-
-						<text
-							x="22"
-							y="132"
-							font-size="8"
-							font-weight="600"
-							class="section-label"
-							letter-spacing="0.5">PERSPECTIVES</text
-						>
-
-						<!-- Perspective cards -->
-						<rect x="22" y="140" width="134" height="32" rx="4" class="perspective-card" />
-						<rect
-							class="field-source field-source-persp-1a"
-							x="30"
-							y="148"
-							width="116"
-							height="4"
-							rx="2"
-						/>
-						<rect
-							class="field-source field-source-persp-1b"
-							x="30"
-							y="158"
-							width="90"
-							height="4"
-							rx="2"
-						/>
-						<rect
-							class="field-target field-target-persp-1a"
-							x="30"
-							y="148"
-							width="116"
-							height="4"
-							rx="2"
-						/>
-						<rect
-							class="field-target field-target-persp-1b"
-							x="30"
-							y="158"
-							width="90"
-							height="4"
-							rx="2"
-						/>
-
-						<rect x="164" y="140" width="134" height="32" rx="4" class="perspective-card" />
-						<rect
-							class="field-source field-source-persp-2a"
-							x="172"
-							y="148"
-							width="116"
-							height="4"
-							rx="2"
-						/>
-						<rect
-							class="field-source field-source-persp-2b"
-							x="172"
-							y="158"
-							width="80"
-							height="4"
-							rx="2"
-						/>
-						<rect
-							class="field-target field-target-persp-2a"
-							x="172"
-							y="148"
-							width="116"
-							height="4"
-							rx="2"
-						/>
-						<rect
-							class="field-target field-target-persp-2b"
-							x="172"
-							y="158"
-							width="80"
-							height="4"
-							rx="2"
-						/>
-
-						<!-- Language tag -->
-						<g class="lang-tag-source">
-							<rect x="220" y="178" width="84" height="14" rx="7" class="lang-tag-bg-source" />
-							<text
-								x="262"
-								y="187.5"
-								text-anchor="middle"
-								font-size="8"
-								font-weight="600"
-								class="lang-tag-text-source">SOURCE</text
-							>
-						</g>
-						<g class="lang-tag-target">
-							<rect x="220" y="178" width="84" height="14" rx="7" class="lang-tag-bg-target" />
-							<text
-								x="262"
-								y="187.5"
-								text-anchor="middle"
-								font-size="8"
-								font-weight="600"
-								fill="white">TRANSLATED</text
-							>
-						</g>
-					</svg>
+				<div class="flex justify-center px-5 pt-6 pb-3" aria-hidden="true">
+					<div class="ti-stage relative h-[224px] w-[340px] max-w-full">
+						<!-- Source pass (underneath) -->
+						{@render storyCard(false)}
+						<!-- Target pass, revealed by the wavefront -->
+						<div class="ti-overlay absolute inset-0">
+							{@render storyCard(true)}
+						</div>
+						<!-- The sweeping wavefront edge -->
+						<div class="ti-wavefront"></div>
+					</div>
 				</div>
 
 				<div class="px-5 pb-5 space-y-3 text-sm text-primary-600">
@@ -368,329 +235,98 @@ $effect(() => {
 {/if}
 
 <style>
-.story-illustration {
-	overflow: visible;
-	color: currentColor;
+.ti-stage {
+	--ti-dur: 6.4s;
 }
 
-.story-card {
-	fill: rgba(148, 163, 184, 0.05);
-	stroke: rgba(148, 163, 184, 0.25);
-	stroke-width: 1;
-}
-:global(.dark) .story-card {
-	fill: rgba(148, 163, 184, 0.04);
-	stroke: rgba(148, 163, 184, 0.18);
-}
-
-.perspective-card {
-	fill: rgba(148, 163, 184, 0.06);
-	stroke: rgba(148, 163, 184, 0.2);
-	stroke-width: 0.5;
-}
-:global(.dark) .perspective-card {
-	fill: rgba(148, 163, 184, 0.03);
-	stroke: rgba(148, 163, 184, 0.15);
+/* The purple "translated" layer sits directly on top of the source layer and is
+ * wiped in from top to bottom (clip-path), then dissolved back out (opacity) so
+ * the loop has no hard reset — it reads as: source → translating → translated →
+ * (gently) source again. Both animations share one duration so they stay locked. */
+.ti-overlay {
+	clip-path: inset(0 0 100% 0);
+	animation:
+		ti-reveal var(--ti-dur) ease-in-out infinite,
+		ti-dissolve var(--ti-dur) ease-in-out infinite;
+	will-change: clip-path, opacity;
 }
 
-.bullet {
-	fill: rgba(100, 116, 139, 0.6);
+@keyframes ti-reveal {
+	0%,
+	14% {
+		clip-path: inset(0 0 100% 0);
+	}
+	60%,
+	100% {
+		clip-path: inset(0 0 0% 0);
+	}
 }
 
-.section-label {
-	fill: rgba(100, 116, 139, 0.7);
-}
-:global(.dark) .section-label {
-	fill: rgba(148, 163, 184, 0.6);
-}
-
-/* Source field (grey, fades out as each section translates) */
-.field-source {
-	fill: rgba(100, 116, 139, 0.5);
-}
-:global(.dark) .field-source {
-	fill: rgba(148, 163, 184, 0.4);
+@keyframes ti-dissolve {
+	0%,
+	80% {
+		opacity: 1;
+	}
+	92%,
+	100% {
+		opacity: 0;
+	}
 }
 
-/* Target field (blue, fades in) */
-.field-target {
-	fill: #3b82f6;
+/* A soft luminous line that rides the reveal edge as it travels down — the same
+ * visual language as the live .kite-translating-shimmer sweep in app.css. Its
+ * top% animates over the identical 14%–60% window with the same easing as the
+ * reveal, so the glow stays glued to the clip edge. */
+.ti-wavefront {
+	position: absolute;
+	left: 1rem;
+	right: 1rem;
+	top: 0;
+	height: 2px;
+	border-radius: 9999px;
+	background: linear-gradient(
+		90deg,
+		transparent,
+		var(--color-purple-400) 30%,
+		var(--color-purple-300) 50%,
+		var(--color-purple-400) 70%,
+		transparent
+	);
+	box-shadow: 0 0 12px 1px rgba(108, 94, 220, 0.55);
 	opacity: 0;
-}
-:global(.dark) .field-target {
-	fill: #60a5fa;
-}
-
-/* All sections animate over the same 6s loop with animation-delay: 0
- * so they all reset at the same instant (loop boundary). The stagger
- * happens inside the keyframes via percent stops:
- *   0–X% : source visible, target hidden
- *   X→Y% : flip window
- *   Y–100%: target visible, source hidden  (then INSTANT snap at 100%→0%)
- */
-.field-source-title,
-.field-target-title,
-.field-source-summary-1,
-.field-target-summary-1,
-.field-source-summary-2,
-.field-target-summary-2,
-.field-source-point-1,
-.field-target-point-1,
-.field-source-point-2,
-.field-target-point-2,
-.field-source-point-3,
-.field-target-point-3,
-.field-source-persp-1a,
-.field-target-persp-1a,
-.field-source-persp-1b,
-.field-target-persp-1b,
-.field-source-persp-2a,
-.field-target-persp-2a,
-.field-source-persp-2b,
-.field-target-persp-2b,
-.lang-tag-source,
-.lang-tag-target {
-	animation-duration: 6s;
-	animation-iteration-count: infinite;
-	animation-timing-function: ease-in-out;
-	animation-delay: 0s;
+	transform: translateY(-50%);
+	animation: ti-wavefront var(--ti-dur) ease-in-out infinite;
+	will-change: top, opacity;
 }
 
-.field-source-title {
-	animation-name: src-at-6;
-}
-.field-target-title {
-	animation-name: tgt-at-6;
-}
-.field-source-summary-1,
-.field-source-summary-2 {
-	animation-name: src-at-13;
-}
-.field-target-summary-1,
-.field-target-summary-2 {
-	animation-name: tgt-at-13;
-}
-.field-source-point-1 {
-	animation-name: src-at-20;
-}
-.field-target-point-1 {
-	animation-name: tgt-at-20;
-}
-.field-source-point-2 {
-	animation-name: src-at-25;
-}
-.field-target-point-2 {
-	animation-name: tgt-at-25;
-}
-.field-source-point-3 {
-	animation-name: src-at-30;
-}
-.field-target-point-3 {
-	animation-name: tgt-at-30;
-}
-.field-source-persp-1a,
-.field-source-persp-1b {
-	animation-name: src-at-37;
-}
-.field-target-persp-1a,
-.field-target-persp-1b {
-	animation-name: tgt-at-37;
-}
-.field-source-persp-2a,
-.field-source-persp-2b {
-	animation-name: src-at-44;
-}
-.field-target-persp-2a,
-.field-target-persp-2b {
-	animation-name: tgt-at-44;
-}
-/* Language tag flips with the title (first section) */
-.lang-tag-source {
-	animation-name: src-at-6;
-}
-.lang-tag-target {
-	animation-name: tgt-at-6;
-}
-
-/* Source keyframes: visible until flip-start, hidden after flip,
- * stays hidden to 100% — the SNAP back to source happens at the
- * iteration boundary (100% → 0%), so the reset is instant. */
-@keyframes src-at-6 {
+@keyframes ti-wavefront {
 	0%,
-	6% {
-		opacity: 1;
-	}
-	10%,
-	100% {
+	14% {
+		top: 0%;
 		opacity: 0;
 	}
-}
-@keyframes src-at-13 {
-	0%,
-	13% {
-		opacity: 1;
-	}
-	17%,
-	100% {
-		opacity: 0;
-	}
-}
-@keyframes src-at-20 {
-	0%,
 	20% {
 		opacity: 1;
 	}
-	24%,
-	100% {
-		opacity: 0;
-	}
-}
-@keyframes src-at-25 {
-	0%,
-	25% {
+	54% {
 		opacity: 1;
 	}
-	29%,
+	60%,
 	100% {
+		top: 100%;
 		opacity: 0;
 	}
-}
-@keyframes src-at-30 {
-	0%,
-	30% {
-		opacity: 1;
-	}
-	34%,
-	100% {
-		opacity: 0;
-	}
-}
-@keyframes src-at-37 {
-	0%,
-	37% {
-		opacity: 1;
-	}
-	41%,
-	100% {
-		opacity: 0;
-	}
-}
-@keyframes src-at-44 {
-	0%,
-	44% {
-		opacity: 1;
-	}
-	48%,
-	100% {
-		opacity: 0;
-	}
-}
-
-/* Target keyframes: inverse — hidden until flip-start, visible after. */
-@keyframes tgt-at-6 {
-	0%,
-	6% {
-		opacity: 0;
-	}
-	10%,
-	100% {
-		opacity: 1;
-	}
-}
-@keyframes tgt-at-13 {
-	0%,
-	13% {
-		opacity: 0;
-	}
-	17%,
-	100% {
-		opacity: 1;
-	}
-}
-@keyframes tgt-at-20 {
-	0%,
-	20% {
-		opacity: 0;
-	}
-	24%,
-	100% {
-		opacity: 1;
-	}
-}
-@keyframes tgt-at-25 {
-	0%,
-	25% {
-		opacity: 0;
-	}
-	29%,
-	100% {
-		opacity: 1;
-	}
-}
-@keyframes tgt-at-30 {
-	0%,
-	30% {
-		opacity: 0;
-	}
-	34%,
-	100% {
-		opacity: 1;
-	}
-}
-@keyframes tgt-at-37 {
-	0%,
-	37% {
-		opacity: 0;
-	}
-	41%,
-	100% {
-		opacity: 1;
-	}
-}
-@keyframes tgt-at-44 {
-	0%,
-	44% {
-		opacity: 0;
-	}
-	48%,
-	100% {
-		opacity: 1;
-	}
-}
-
-/* Language tag: SOURCE shown at start, TRANSLATED shown after the title flips */
-.lang-tag-bg-source {
-	fill: rgba(100, 116, 139, 0.15);
-	stroke: rgba(100, 116, 139, 0.3);
-	stroke-width: 0.5;
-}
-.lang-tag-text-source {
-	fill: rgba(71, 85, 105, 0.9);
-}
-:global(.dark) .lang-tag-text-source {
-	fill: rgba(148, 163, 184, 0.9);
-}
-.lang-tag-bg-target {
-	fill: #3b82f6;
-}
-:global(.dark) .lang-tag-bg-target {
-	fill: #60a5fa;
-}
-
-.lang-tag-target {
-	opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.field-source,
-	.lang-tag-source {
-		opacity: 0;
-		animation: none;
-	}
-	.field-target,
-	.lang-tag-target {
+	/* No sweep — just present the finished translated state. */
+	.ti-overlay {
+		clip-path: inset(0 0 0% 0);
 		opacity: 1;
 		animation: none;
+	}
+	.ti-wavefront {
+		display: none;
 	}
 }
 </style>

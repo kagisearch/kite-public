@@ -32,7 +32,9 @@ export async function geocodeLocation(
 			const response = await fetch(`/api/geocode?q=${encodeURIComponent(location)}`);
 
 			if (!response.ok) {
-				clientCache.set(key, null);
+				// Only a definite answer (not found / bad query) is remembered;
+				// a busy or failing server (429/5xx) is retried on the next call.
+				if (response.status === 404 || response.status === 400) clientCache.set(key, null);
 				return null;
 			}
 
@@ -46,7 +48,7 @@ export async function geocodeLocation(
 			clientCache.set(key, result);
 			return result;
 		} catch {
-			clientCache.set(key, null);
+			// Network error: don't remember it, try again next time.
 			return null;
 		} finally {
 			pendingRequests.delete(key);

@@ -1,3 +1,4 @@
+import type { ChaosDriver } from '$lib/types';
 import { batchService } from './batchService';
 
 /**
@@ -13,6 +14,7 @@ class ChaosIndexService {
 		chaosIndex: number;
 		chaosDescription: string;
 		chaosLastUpdated: string | null;
+		drivers?: ChaosDriver[];
 	} | null> {
 		try {
 			const currentBatchId = batchService.getCurrentBatchId();

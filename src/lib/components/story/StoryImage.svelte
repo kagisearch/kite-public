@@ -5,6 +5,7 @@ import {
 	isImageCached,
 	onCacheUpdate,
 } from '$lib/utils/imagePreloader';
+import { safeHref } from '$lib/utils/safeHref';
 import SelectableText from './SelectableText.svelte';
 import { onMount } from 'svelte';
 
@@ -99,7 +100,7 @@ onMount(() => {
 			<div class="relative">
 				<div class="relative mx-auto w-[calc(100%-1rem)] max-w-[800px]">
 					<a
-						href={article.link || '#'}
+						href={safeHref(article.link)}
 						target="_blank"
 						rel="noopener noreferrer"
 						aria-label={article.link

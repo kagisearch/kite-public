@@ -36,7 +36,8 @@ async function reloadForBatch(batchId: string | null) {
 
 onMount(() => {
 	hasMounted = true;
-	dataReloadService.onReload(async () => {
+	// Unregistered on unmount: the page remounts on every navigation (KNEWS-512).
+	return dataReloadService.onReload(async () => {
 		await reloadForBatch(timeTravelBatch.batchId);
 		// Sync so the time-travel $effect doesn't double-fire for the
 		// same batchId that handleDataLoaded just re-set.

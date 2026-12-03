@@ -1,4 +1,5 @@
-import { goto, replaceState } from '$app/navigation';
+import { goto } from '$app/navigation';
+import { replaceAppUrl } from '$lib/client/appUrl';
 import { categorySettings } from '$lib/data/settings.svelte';
 import { timeTravel } from '$lib/stores/timeTravel.svelte';
 import { timeTravelBatch } from '$lib/stores/timeTravelBatch.svelte';
@@ -89,7 +90,7 @@ class TimeTravelNavigationService {
 			// without triggering a new page load. Otherwise use goto for full navigation.
 			if (reload) {
 				// Data already loaded - just update URL without navigation
-				replaceState(targetUrl, {});
+				replaceAppUrl(targetUrl);
 			} else {
 				// No data reload - navigate normally which will trigger data load
 				await goto(targetUrl, { replaceState: false });

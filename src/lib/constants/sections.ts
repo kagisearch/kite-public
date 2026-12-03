@@ -74,13 +74,15 @@ export const DEFAULT_SECTIONS: SectionConfig[] = [
 		order: 20,
 	},
 	{ id: 'timeline', name: 'Timeline', enabled: true, order: 21 },
+	// Earlier stories on the same event (KNEWS-502)
+	{ id: 'storySoFar', name: 'The Story So Far', enabled: true, order: 22 },
 	{
 		id: 'internationalReactions',
 		name: 'International Reactions',
 		enabled: true,
-		order: 22,
+		order: 23,
 	},
-	{ id: 'suggestedQnA', name: 'Suggested Q&A', enabled: true, order: 23 },
-	{ id: 'actionItems', name: 'Action Items', enabled: true, order: 24 },
-	{ id: 'didYouKnow', name: 'Did You Know', enabled: true, order: 25 },
+	{ id: 'suggestedQnA', name: 'Suggested Q&A', enabled: true, order: 24 },
+	{ id: 'actionItems', name: 'Action Items', enabled: true, order: 25 },
+	{ id: 'didYouKnow', name: 'Did You Know', enabled: true, order: 26 },
 ];

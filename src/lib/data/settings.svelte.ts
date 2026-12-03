@@ -120,6 +120,10 @@ export const settings = {
 		'content',
 	),
 
+	// Show stories that spoil a show, film, book or game as written, instead of
+	// behind a spoiler-free headline (KNEWS-570). Off by default.
+	showSpoilers: new Setting<boolean>('showSpoilers', false, 'when_true', 'content'),
+
 	// Global reading level setting (applies to all categories unless overridden)
 	globalReadingLevel: new Setting<ReadingLevel>(
 		'globalReadingLevel',
@@ -375,7 +379,7 @@ export const languageSettings = $state({
 	},
 	/**
 	 * Translation mode for content
-	 * - 'default': Smart mode (source for country categories, browser lang for others)
+	 * - 'default': each category in its original language
 	 * - 'source': Always show original language
 	 * - 'custom': Use spokenLanguages list
 	 * - Specific language code: Translate everything to that language
@@ -532,6 +536,19 @@ export const contentFilterSettings = $state({
 	init() {
 		if (!browser) return;
 		settings.contentFilter.load();
+	},
+});
+
+export const spoilerSettings = $state({
+	get show(): boolean {
+		return settings.showSpoilers.currentValue;
+	},
+	set show(value: boolean) {
+		settings.showSpoilers.currentValue = value;
+	},
+	set(value: boolean) {
+		this.show = value;
+		settings.showSpoilers.save();
 	},
 });
 

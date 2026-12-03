@@ -18,23 +18,25 @@ import SettingsCategories from './settings/SettingsCategories.svelte';
 import SettingsFilters from './settings/SettingsFilters.svelte';
 import SettingsImagePreloading from './settings/SettingsImagePreloading.svelte';
 import SettingsLanguage from './settings/SettingsLanguage.svelte';
+import SettingsLock from './settings/SettingsLock.svelte';
 import SettingsStories from './settings/SettingsStories.svelte';
 import {
+	IconChevronLeft,
+	IconChevronRight,
 	IconFilter,
 	IconInfoCircle,
 	IconLanguage,
 	IconLayoutGrid,
+	IconLock,
 	IconNews,
 	IconPalette,
 	IconUserCircle,
+	IconX,
 } from '@tabler/icons-svelte';
 import { useOverlayScrollbars } from 'overlayscrollbars-svelte';
 import { getContext } from 'svelte';
 import Portal from 'svelte-portal';
 import { fade } from 'svelte/transition';
-
-// Feature flag: Enable macOS-style sidebar layout on desktop (disabled by default)
-const USE_SIDEBAR_LAYOUT = false;
 
 // Props
 interface Props {
@@ -47,7 +49,7 @@ interface Props {
 let { visible = false, categories = [], onClose, onShowAbout }: Props = $props();
 
 // Get session from context to check subscription
-const session = getContext<Session | null>('session');
+const session = getContext<ClientSession | null>('session');
 
 // PIN lock state
 let pinLocked = $state(true); // starts locked; unlocked when PIN verified or no PIN set
@@ -151,8 +153,7 @@ let [initialize, instance] = useOverlayScrollbars({
 
 // Focus management
 let dialogElement: HTMLElement | undefined = $state(undefined);
-let closeButtonMobile: HTMLElement | undefined = $state(undefined);
-let closeButtonDesktop: HTMLElement | undefined = $state(undefined);
+let closeButton: HTMLElement | undefined = $state(undefined);
 let previousActiveElement: Element | null = null;
 
 // Close settings
@@ -248,15 +249,8 @@ $effect(() => {
 		// Lock background scroll
 		scrollLock.lock();
 
-		// Focus the close button after modal renders (whichever is visible)
-		requestAnimationFrame(() => {
-			// Desktop close button is visible on md+ screens
-			const isDesktop = window.matchMedia('(min-width: 768px)').matches;
-			const buttonToFocus = isDesktop ? closeButtonDesktop : closeButtonMobile;
-			if (buttonToFocus) {
-				buttonToFocus.focus();
-			}
-		});
+		// Focus the close button after modal renders
+		requestAnimationFrame(() => closeButton?.focus());
 
 		// Cleanup only runs when visible changes from true to false, or on destroy
 		return () => {
@@ -340,6 +334,24 @@ function handleTabKeydown(e: KeyboardEvent) {
 			}
 		}, 0);
 	}
+}
+
+// Desktop navigation: roving tabindex, the arrow keys move focus and selection,
+// Home/End jump to the ends (same as Translate's Settings).
+let navButtons = $state<Record<string, HTMLButtonElement>>({});
+function handleNavKeydown(e: KeyboardEvent) {
+	const ids = tabs.map((tab) => tab.id);
+	const index = ids.indexOf(activeTab);
+	if (index === -1) return;
+	let next = index;
+	if (e.key === 'ArrowDown') next = (index + 1) % ids.length;
+	else if (e.key === 'ArrowUp') next = (index - 1 + ids.length) % ids.length;
+	else if (e.key === 'Home') next = 0;
+	else if (e.key === 'End') next = ids.length - 1;
+	else return;
+	e.preventDefault();
+	changeTab(ids[next]);
+	navButtons[ids[next]]?.focus();
 }
 
 // Tab scroll state for showing gradient indicators (mobile)
@@ -426,6 +438,7 @@ const tabs = $derived([
 	{ id: 'stories', labelKey: 'settings.tabs.stories', fallback: 'Stories', icon: IconNews },
 	{ id: 'filters', labelKey: 'settings.tabs.filters', fallback: 'Filters', icon: IconFilter },
 	{ id: 'account', labelKey: 'settings.tabs.account', fallback: 'Account', icon: IconUserCircle },
+	{ id: 'lock', labelKey: 'settings.lock.sectionTitle', fallback: 'Settings Lock', icon: IconLock },
 	{ id: 'about', labelKey: 'settings.tabs.about', fallback: 'About', icon: IconInfoCircle },
 	...(showPreloadingTab
 		? [{ id: 'preloading', labelKey: '', fallback: 'Preloading (Debug)', icon: IconInfoCircle }]
@@ -437,7 +450,7 @@ const tabs = $derived([
 	<Portal>
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<div
-			class="fixed inset-0 z-modal flex items-center justify-center bg-black/60 dark:bg-black/80"
+			class="fixed inset-0 z-modal flex items-center justify-center bg-overlay"
 			onclick={(e) => modal.handleBackdropClick(e, handleClose)}
 			onkeydown={handleModalKeydown}
 			role="dialog"
@@ -448,8 +461,7 @@ const tabs = $derived([
 		>
 			<div
 				bind:this={dialogElement}
-				class="flex h-full w-full flex-col bg-modal-bg shadow-xl md:h-[85vh] md:max-w-240 md:rounded-xl"
-				class:md:flex-row={USE_SIDEBAR_LAYOUT}
+				class="flex h-full w-full flex-col bg-modal-bg shadow-lg md:h-[min(800px,90vh)] md:max-w-[1040px] md:rounded-xl md:border md:border-primary-100 md:p-6"
 				role="document"
 				transition:fade={{ duration: modal.getTransitionDuration() }}
 			>
@@ -570,40 +582,23 @@ const tabs = $derived([
 						</div>
 					</div>
 				{:else}
-					<!-- Top Navigation Header (Mobile always, Desktop when sidebar disabled) -->
-					<header
-						class="shrink-0 bg-modal-bg p-4 md:rounded-t-xl"
-						class:md:hidden={USE_SIDEBAR_LAYOUT}
-					>
-						<!-- Header row with title and close button -->
-						<div class="mb-3 flex w-full items-center justify-between">
+					<header class="shrink-0 p-4 md:p-0">
+						<div class="flex w-full items-center justify-between max-md:mb-3">
 							<h2 id="settings-title" class="font-lufga text-2xl font-medium text-primary">
 								{s('header.settings') || 'Settings'}
 							</h2>
 							<button
-								bind:this={closeButtonMobile}
+								bind:this={closeButton}
 								onclick={handleClose}
 								class="cursor-pointer rounded-md p-2 text-primary-600 hover:bg-primary-50 hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
 								aria-label={s('ui.close') || 'Close'}
 							>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									class="h-6 w-6"
-									fill="none"
-									viewBox="0 0 24 24"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								>
-									<path d="M18 6L6 18" />
-									<path d="M6 6l12 12" />
-								</svg>
+								<IconX size={24} aria-hidden="true" />
 							</button>
 						</div>
 
-						<!-- Tab Navigation (horizontal scroll) -->
-						<div class="relative">
+						<!-- Mobile: horizontal tabs -->
+						<div class="relative md:hidden">
 							<!-- svelte-ignore a11y_interactive_supports_focus -->
 							<div
 								bind:this={tabsContainer}
@@ -620,7 +615,7 @@ const tabs = $derived([
 										style={tabIndicatorStyle}
 										aria-hidden="true"
 									></div>
-									{#each tabs as tab}
+									{#each tabs as tab (tab.id)}
 										<button
 											onclick={() => changeTab(tab.id)}
 											class="flex items-center gap-2 px-4 py-2 text-sm transition-colors focus-visible-ring whitespace-nowrap {activeTab ===
@@ -633,10 +628,6 @@ const tabs = $derived([
 											id="tab-{tab.id}"
 											tabindex={activeTab === tab.id ? 0 : -1}
 										>
-											{#if USE_SIDEBAR_LAYOUT}
-												{@const Icon = tab.icon}
-												<Icon size={18} />
-											{/if}
 											{s(tab.labelKey) || tab.fallback}
 										</button>
 									{/each}
@@ -649,20 +640,7 @@ const tabs = $derived([
 									class="absolute left-0 top-0 bottom-0 flex items-center pl-1 pr-4 bg-linear-to-r from-white via-white to-transparent dark:from-graphite-950 dark:via-graphite-950 text-primary-600 hover:text-primary focus-visible-ring rounded-r"
 									aria-label="Scroll tabs left"
 								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										class="h-4 w-4"
-										fill="none"
-										viewBox="0 0 24 24"
-										stroke="currentColor"
-									>
-										<path
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											stroke-width="2"
-											d="M15 19l-7-7 7-7"
-										/>
-									</svg>
+									<IconChevronLeft size={16} aria-hidden="true" />
 								</button>
 							{/if}
 							<!-- Right scroll button with gradient fade -->
@@ -672,99 +650,54 @@ const tabs = $derived([
 									class="absolute right-0 top-0 bottom-0 flex items-center pr-1 pl-4 bg-linear-to-l from-white via-white to-transparent dark:from-graphite-950 dark:via-graphite-950 text-primary-600 hover:text-primary focus-visible-ring rounded-l"
 									aria-label="Scroll tabs right"
 								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										class="h-4 w-4"
-										fill="none"
-										viewBox="0 0 24 24"
-										stroke="currentColor"
-									>
-										<path
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											stroke-width="2"
-											d="M9 5l7 7-7 7"
-										/>
-									</svg>
+									<IconChevronRight size={16} aria-hidden="true" />
 								</button>
 							{/if}
 						</div>
 					</header>
 
-					<!-- Desktop Sidebar (only shown when USE_SIDEBAR_LAYOUT is enabled) -->
-					{#if USE_SIDEBAR_LAYOUT}
-						<aside
-							class="hidden md:flex md:w-48 md:shrink-0 md:flex-col bg-primary-50 rounded-l-xl border-r border-primary-100"
+					<div class="flex min-h-0 w-full flex-1 flex-col md:mt-6 md:flex-row md:gap-8 md:p-1">
+						<!-- Desktop: left navigation, the Kagi Design System 2.0 sidebar-item
+						     used by Translate's Settings (KNEWS-531) -->
+						<nav
+							class="hidden md:flex md:min-h-0 md:w-52 md:shrink-0 md:flex-col md:overflow-y-auto"
+							aria-labelledby="settings-title"
 						>
-							<!-- Visually hidden title for screen readers (desktop) -->
-							<h2 id="settings-title-desktop" class="sr-only">
-								{s('header.settings') || 'Settings'}
-							</h2>
-
 							<div
-								class="flex-1 p-3 space-y-1"
+								class="flex flex-col gap-1"
 								role="tablist"
-								aria-labelledby="settings-title-desktop"
-								onkeydown={handleTabKeydown}
+								aria-orientation="vertical"
 								tabindex="-1"
+								onkeydown={handleNavKeydown}
 							>
-								{#each tabs as tab}
+								{#each tabs as tab (tab.id)}
 									{@const Icon = tab.icon}
+									{@const active = activeTab === tab.id}
 									<button
-										onclick={() => changeTab(tab.id)}
-										class="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-lg transition-colors focus-visible-ring
-                {activeTab === tab.id
-											? 'bg-yellow/20 text-primary font-bold'
-											: 'text-primary-600 hover:bg-primary-100'}"
-										aria-selected={activeTab === tab.id}
-										aria-controls="settings-content"
+										type="button"
 										role="tab"
-										id="tab-desktop-{tab.id}"
-										tabindex={activeTab === tab.id ? 0 : -1}
+										id="settings-nav-{tab.id}"
+										bind:this={navButtons[tab.id]}
+										aria-selected={active}
+										aria-controls="settings-content"
+										tabindex={active ? 0 : -1}
+										onclick={() => changeTab(tab.id)}
+										class="flex min-h-10 w-full flex-none cursor-pointer items-center gap-1.5 rounded-xl py-1.5 ps-2 pe-1 text-start text-base leading-tight transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-inset {active
+											? 'bg-primary-300/20 font-medium text-primary'
+											: 'text-primary-800 hover:bg-primary-300/20 hover:text-primary'}"
 									>
-										<Icon size={20} class="shrink-0" />
-										<span>{s(tab.labelKey) || tab.fallback}</span>
+										<Icon size={20} class="flex-none" aria-hidden="true" />
+										<!-- Wraps rather than cutting off a long translation -->
+										<span class="min-w-0">{s(tab.labelKey) || tab.fallback}</span>
 									</button>
 								{/each}
 							</div>
-						</aside>
-					{/if}
-
-					<!-- Main Content Area -->
-					<div
-						class="flex flex-1 flex-col overflow-hidden"
-						class:md:rounded-r-xl={USE_SIDEBAR_LAYOUT}
-						class:md:rounded-xl={!USE_SIDEBAR_LAYOUT}
-					>
-						<!-- Desktop Close Button (only shown with sidebar layout) -->
-						<div class="hidden justify-end p-4 pb-0" class:md:flex={USE_SIDEBAR_LAYOUT}>
-							<button
-								bind:this={closeButtonDesktop}
-								onclick={handleClose}
-								class="text-primary-600 transition-colors duration-200 hover:text-primary-700 focus-visible-ring rounded"
-								aria-label={s('ui.close') || 'Close'}
-							>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									class="h-6 w-6"
-									fill="none"
-									viewBox="0 0 24 24"
-									stroke="currentColor"
-								>
-									<path
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										stroke-width="2"
-										d="M6 18L18 6M6 6l12 12"
-									/>
-								</svg>
-							</button>
-						</div>
+						</nav>
 
 						<!-- Tab Content -->
 						<main
 							bind:this={scrollableElement}
-							class="flex-1 overflow-auto p-4 md:p-6 md:pt-2"
+							class="@container min-h-0 min-w-0 flex-1 overflow-auto p-4 md:p-0 md:pe-4"
 							id="settings-content"
 							aria-labelledby="tab-{activeTab}"
 							data-overlayscrollbars-initialize
@@ -781,6 +714,8 @@ const tabs = $derived([
 								<SettingsFilters />
 							{:else if activeTab === 'account'}
 								<SettingsAccount />
+							{:else if activeTab === 'lock'}
+								<SettingsLock />
 							{:else if activeTab === 'about'}
 								<SettingsAbout {onShowAbout} />
 							{:else if activeTab === 'preloading'}

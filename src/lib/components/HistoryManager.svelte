@@ -1,7 +1,8 @@
 <script lang="ts">
 import { browser } from '$app/environment';
-import { afterNavigate, goto, replaceState } from '$app/navigation';
+import { afterNavigate, goto } from '$app/navigation';
 import { page } from '$app/state';
+import { currentAppUrl, replaceAppUrl } from '$lib/client/appUrl';
 import { categorySettings, displaySettings, languageSettings } from '$lib/data/settings.svelte.js';
 import { dataService } from '$lib/services/dataService';
 import { type NavigationParams, UrlNavigationService } from '$lib/services/urlNavigationService';
@@ -123,12 +124,12 @@ export function updateUrl(params?: Partial<NavigationParams>) {
 	}
 
 	const newUrl = preserveOverlayParams(buildUrl(params));
-	const currentUrl = UrlNavigationService.getFullUrl(page.url);
+	const currentUrl = UrlNavigationService.getFullUrl(currentAppUrl());
 
 	// Only update if URL actually changed.
 	// (DON'T update lastProcessedUrl here — let the effect handle it.)
 	if (newUrl !== currentUrl) {
-		replaceState(newUrl, {});
+		replaceAppUrl(newUrl);
 	}
 }
 
@@ -153,15 +154,29 @@ export function navigateTo(params: Partial<NavigationParams>) {
 // navigation (including the initial page load) settles, which is exactly
 // when replaceState becomes safe to call.
 let routerReady = $state(false);
-afterNavigate(() => {
+// The URL each navigation landed on, captured once per navigation: our own
+// shallow URL updates in between aren't navigations.
+let navigatedUrl = $state<URL | null>(null);
+afterNavigate((navigation) => {
 	routerReady = true;
+	const shown = currentAppUrl();
+	// Back/Forward loads the URL this history entry was first loaded with, not the
+	// category or story the reader last saw there (page.state). Load that one,
+	// the same way as opening it from a link (KNEWS-512).
+	if (navigation.type === 'popstate' && shown.href !== page.url.href) {
+		const url = shown.pathname + shown.search;
+		void goto(url, { replaceState: true, noScroll: true, keepFocus: true, state: { appUrl: url } });
+		return;
+	}
+	navigatedUrl = shown;
 });
 
 // Handle initial page load and browser navigation
 $effect(() => {
-	if (!browser || !routerReady) return;
+	if (!browser || !routerReady || !navigatedUrl) return;
 
-	const urlString = UrlNavigationService.getFullUrl(page.url);
+	const url = navigatedUrl;
+	const urlString = UrlNavigationService.getFullUrl(url);
 
 	// Build what we EXPECT the URL to be based on current state
 	const expectedUrl = buildUrl();
@@ -175,7 +190,7 @@ $effect(() => {
 	lastProcessedUrl = urlString;
 
 	// Parse the URL
-	const params = UrlNavigationService.parseUrl(page.url);
+	const params = UrlNavigationService.parseUrl(url);
 
 	// Update shared view state from URL
 	const hasStory =
@@ -187,11 +202,11 @@ $effect(() => {
 	} else if (params.isShared && !hasStory) {
 		// If shared=1 but no story, clean it from URL
 		isSharedView = false;
-		const cleanUrl = new URL(page.url);
+		const cleanUrl = new URL(url);
 		cleanUrl.searchParams.delete('shared');
 		const cleanedUrlString = cleanUrl.pathname + cleanUrl.search;
 		lastProcessedUrl = cleanedUrlString;
-		replaceState(cleanedUrlString, {});
+		replaceAppUrl(cleanedUrlString);
 		return; // Don't call onNavigate for this cleanup
 	} else {
 		isSharedView = false;
@@ -241,7 +256,7 @@ $effect(() => {
 		// Don't update URL on initial stories load if we already have a story in the URL
 		// This prevents overwriting article URLs with category URLs when loading from a direct link
 		if (storiesLoaded && !storyChanged && !batchChanged && !categoryChanged) {
-			const parsedUrl = UrlNavigationService.parseUrl(page.url);
+			const parsedUrl = UrlNavigationService.parseUrl(currentAppUrl());
 			// Use != null (loose equality) to catch both null and undefined
 			const hasStoryInUrl = parsedUrl.storyIndex != null || parsedUrl.clusterId != null;
 

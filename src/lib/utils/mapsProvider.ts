@@ -8,7 +8,7 @@ import { getContext } from 'svelte';
 export function isKagiLoggedIn(): boolean {
 	try {
 		// Try to get session from Svelte context
-		const session = getContext<Session | null>('session');
+		const session = getContext<ClientSession | null>('session');
 		return session?.loggedIn === true;
 	} catch {
 		// Fallback: If not in a component context, return false
@@ -19,7 +19,7 @@ export function isKagiLoggedIn(): boolean {
 /**
  * Check if user is logged in using provided session
  */
-export function isLoggedInWithSession(session: Session | null | undefined): boolean {
+export function isLoggedInWithSession(session: ClientSession | null | undefined): boolean {
 	return session?.loggedIn === true;
 }
 
@@ -30,7 +30,7 @@ export function getMapsUrl(
 	location: string,
 	provider: MapsProvider,
 	coordinates?: { lat: number; lon: number },
-	session?: Session | null,
+	session?: ClientSession | null,
 ): string {
 	// Clean up the location string
 	const cleanLocation = location.trim();
@@ -88,7 +88,7 @@ export function getMapsUrl(
  */
 export function getMapsProviderDisplayName(
 	provider: MapsProvider,
-	session?: Session | null,
+	session?: ClientSession | null,
 ): string {
 	switch (provider) {
 		case 'auto': {

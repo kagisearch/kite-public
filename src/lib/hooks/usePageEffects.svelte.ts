@@ -1,5 +1,8 @@
+import { storyLanguageFor } from '$lib/client/storyLanguage.svelte';
+import { isSpecialCategory } from '$lib/constants/categories';
 import type { Category } from '$lib/types';
 import { categorySwipeHandler } from '$lib/utils/categorySwipeHandler';
+import { untrack } from 'svelte';
 
 interface PageEffectsOptions {
 	dataLoaded: boolean;
@@ -8,6 +11,7 @@ interface PageEffectsOptions {
 	temporaryCategory: string | null;
 	lastLoadedCategory: string;
 	loadStoriesForCategory: (categoryId: string, opts?: { prefetch?: boolean }) => Promise<void>;
+	loadedStoryLanguage: (categoryId: string) => string | undefined;
 	handleCategoryChange: (category: string, updateUrl: boolean) => void;
 	setCurrentCategory: (category: string) => void;
 }
@@ -49,5 +53,24 @@ export function usePageEffects(options: () => PageEffectsOptions) {
 		) {
 			opts.loadStoriesForCategory(opts.currentCategory);
 		}
+	});
+
+	// Reload the current category when the language it shows in differs from the
+	// one its cached stories were loaded in under the Default content language:
+	// the reader added it as a tab or picked "Show original" (KNEWS-532), possibly
+	// on an earlier visit whose choice the server-rendered seed doesn't know.
+	// Other language settings reload the whole batch.
+	$effect(() => {
+		const { dataLoaded, currentCategory } = options();
+		if (!dataLoaded || !currentCategory || isSpecialCategory(currentCategory)) return;
+		const lang = storyLanguageFor(currentCategory);
+		untrack(() => {
+			const opts = options();
+			const loaded = opts.loadedStoryLanguage(currentCategory);
+			const switched = (code: string | undefined) => code === 'default' || code === 'en';
+			if (loaded !== lang && switched(loaded) && switched(lang)) {
+				opts.loadStoriesForCategory(currentCategory);
+			}
+		});
 	});
 }

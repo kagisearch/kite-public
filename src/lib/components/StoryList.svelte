@@ -12,7 +12,9 @@ import { translationState } from '$lib/stores/translationState.svelte';
 import type { Story } from '$lib/types';
 import { type FilteredStory, filterStories } from '$lib/utils/contentFilter';
 import type { StoryWithCategory } from '$lib/utils/storyOrdering';
+import { sameEventStories } from '$lib/utils/twinStories';
 import ClusteringExplainerModal from './ClusteringExplainerModal.svelte';
+import ShownInEnglishNotice from './story/ShownInEnglishNotice.svelte';
 import StoryCard from './story/StoryCard.svelte';
 import StoryCardSkeleton from './story/StoryCardSkeleton.svelte';
 import { IconClock, IconInfoCircle } from '@tabler/icons-svelte';
@@ -148,23 +150,34 @@ async function handleReadToggle(story: Story) {
 	const wasRead = readStories[storyId] || false;
 	const isNowRead = !wasRead;
 
+	// The same event's stories in other categories follow this one (KNEWS-522)
+	const twins = sameEventStories(story);
+
 	// Optimistic UI update - show immediately for instant feedback
-	if (isNowRead) {
-		readStories[storyId] = true;
-	} else {
-		delete readStories[storyId];
+	for (const id of [storyId, ...twins.map((twin) => twin.cluster_id)]) {
+		if (isNowRead) {
+			readStories[id] = true;
+		} else {
+			delete readStories[id];
+		}
 	}
 	readStories = { ...readStories }; // Trigger reactivity
 
 	// Persist to database in background
 	if (isNowRead) {
-		if (story.id) {
-			await kiteDB.markStoryAsRead(story.id, story.title, batchId, categoryUuid);
-		}
+		await Promise.allSettled([
+			kiteDB.markStoryAsRead(storyId, story.title, batchId, categoryUuid),
+			...twins.map((twin) =>
+				kiteDB.markStoryAsRead(twin.cluster_id, twin.title, batchId, twin.category_uuid),
+			),
+		]);
 	} else {
-		if (story.id) {
-			await kiteDB.unmarkStoryAsRead(story.id, batchId, categoryUuid);
-		}
+		await Promise.allSettled([
+			kiteDB.unmarkStoryAsRead(storyId, batchId, categoryUuid),
+			...twins.map((twin) =>
+				kiteDB.unmarkStoryAsRead(twin.cluster_id, batchId, twin.category_uuid),
+			),
+		]);
 	}
 
 	// After DB write, check if sequence changed - if so, a newer operation is in charge
@@ -181,16 +194,28 @@ export async function markAllAsRead() {
 	// forEach(async) was concurrent too) while catching per-write IndexedDB
 	// failures instead of swallowing them — partial persistence is acceptable.
 	const storiesWithId = displayedStories.filter((story) => !!story.id);
+	// The same event's stories in other categories are read too (KNEWS-522)
+	const twins = storiesWithId.flatMap(sameEventStories);
 	for (const story of storiesWithId) {
 		readStories[story.id as string] = true;
 	}
-	await Promise.allSettled(
-		storiesWithId.map((story) =>
+	for (const twin of twins) {
+		readStories[twin.cluster_id] = true;
+	}
+	await Promise.allSettled([
+		...storiesWithId.map((story) =>
 			kiteDB
 				.markStoryAsRead(story.id as string, story.title, batchId, categoryUuid)
 				.catch((error) => console.error('Failed to persist read state for story', story.id, error)),
 		),
-	);
+		...twins.map((twin) =>
+			kiteDB
+				.markStoryAsRead(twin.cluster_id, twin.title, batchId, twin.category_uuid)
+				.catch((error) =>
+					console.error('Failed to persist read state for story', twin.cluster_id, error),
+				),
+		),
+	]);
 }
 
 // Expand or collapse all stories
@@ -450,6 +475,10 @@ const allStoriesExpanded = $derived(
 			{/if}
 		</div>
 	{:else}
+		<!-- Not on the combined feed: "Show original" acts on one category. -->
+		{#if !showCategoryLabels && !isSharedView && currentCategory !== 'all'}
+			<ShownInEnglishNotice {stories} categoryId={currentCategory} />
+		{/if}
 		{#each displayedStories as story, index (story.id || story.cluster_number || story.title)}
 			{@const isFiltered = contentFilter.filterMode === 'blur' && story._filtered}
 			{@const isLinkedStory = initiallyExpandedIndex === index}

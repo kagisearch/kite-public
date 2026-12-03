@@ -1,15 +1,27 @@
 <script lang="ts">
 import { s } from '$lib/client/localization.svelte';
-import { settingsLock } from '$lib/data/settings.svelte.js';
+import { loadStoryThread, threadLanguage } from '$lib/client/storyThread';
+import { languageSettings, settingsLock } from '$lib/data/settings.svelte.js';
+import { categoryMetadataStore } from '$lib/stores/categoryMetadata.svelte.js';
 import { experimental } from '$lib/stores/experimental.svelte.js';
 import { language } from '$lib/stores/language.svelte';
 import { sections } from '$lib/stores/sections.svelte.js';
+import type { Category, TwinStoryLink } from '$lib/types';
+import { getCategoryDisplayName } from '$lib/utils/category';
 import { type CitationMapping, replaceWithNumberedCitations } from '$lib/utils/citationContext';
+import { safeHref } from '$lib/utils/safeHref';
 import { extractStoryText } from '$lib/utils/storyTextExtractor';
 import { containsCJK } from '$lib/utils/textUtils';
 import Tooltip from '../Tooltip.svelte';
 import StoryCorrections from './StoryCorrections.svelte';
-import { IconCards, IconDownload, IconSparkles, IconVolume } from '@tabler/icons-svelte';
+import {
+	IconCards,
+	IconDownload,
+	IconHistory,
+	IconSparkles,
+	IconStack2,
+	IconVolume,
+} from '@tabler/icons-svelte';
 import { getContext } from 'svelte';
 
 // Props
@@ -75,7 +87,7 @@ function handleSimplifyToggle() {
 }
 
 // Get session from context
-const session = getContext<Session | null>('session');
+const session = getContext<ClientSession | null>('session');
 
 // Check if user is a subscriber
 const isSubscriber = $derived(session?.subscription === true);
@@ -84,6 +96,43 @@ const isSubscriber = $derived(session?.subscription === true);
 const isLoggedIn = $derived(session?.loggedIn === true);
 
 // Assistant input state
+/* "Update to: <headline>" (KNEWS-497/502). The story's thread gives the earlier story in the
+   reader's language and is the more precise link; the previous-edition match only
+   covers stories without one. */
+let threadUpdate = $state<{ title: string; url: string } | null>(null);
+$effect(() => {
+	threadUpdate = null;
+	if (!isExpanded || !story.id) return;
+	let current = true;
+	loadStoryThread(
+		story.id,
+		threadLanguage(story.selectedLanguage, languageSettings.data, languageSettings.ui),
+	).then((thread) => {
+		const latest = thread[0];
+		if (current && latest?.relation === 'continuation') {
+			threadUpdate = { title: latest.title, url: latest.url };
+		}
+	});
+	return () => {
+		current = false;
+	};
+});
+const updateLink = $derived(threadUpdate ?? story.previous_story ?? null);
+
+/* The same event in other categories (KNEWS-522): a twin links to its main story, a main story to its angles. */
+function twinCategoryName(link: TwinStoryLink): string {
+	const category: Category = { id: link.category_id, name: link.category_name };
+	const metadata = categoryMetadataStore.findById(link.category_id);
+	return metadata ? getCategoryDisplayName(category, metadata) : link.category_name;
+}
+const twinPill = (link: TwinStoryLink) => ({
+	url: link.url,
+	title: link.title,
+	category: twinCategoryName(link),
+});
+const twinMain = $derived(story.main_story ? twinPill(story.main_story as TwinStoryLink) : null);
+const twinAngles = $derived(((story.other_angles ?? []) as TwinStoryLink[]).map(twinPill));
+
 let showAssistantInput = $state(false);
 let assistantQuestion = $state('');
 
@@ -530,6 +579,57 @@ const isCJKStory = $derived(containsCJK(story.title));
 
 {#if isExpanded && story.corrections && story.corrections.length > 0 && !settingsLock.getManagedOption('hideCorrections', true)}
 	<StoryCorrections corrections={story.corrections} storyId={story.id} {contentDir} />
+{/if}
+
+<!-- Continues an earlier story (KNEWS-497, KNEWS-502), and the same event in other categories
+     (KNEWS-522). Inline text, so a long headline wraps back to the left edge. -->
+{#snippet storyLink(url: string, label: string, title: string)}
+	<a
+		href={safeHref(url)}
+		class="focus-visible-ring rounded text-primary-500 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-200"
+	>
+		<IconStack2 size={14} aria-hidden="true" class="me-1 inline-block align-[-2px]" />{label}
+		<!-- dir-auto-ok: another story's headline, which may be in another language than this story -->
+		<span dir="auto" class="underline underline-offset-2">{title}</span>
+	</a>
+{/snippet}
+{#if isExpanded && (updateLink || twinMain || twinAngles.length > 0)}
+	<div class="mt-1 mb-3 space-y-1 text-sm">
+		{#if updateLink}
+			<p>
+				<a
+					href={safeHref(updateLink.url)}
+					class="focus-visible-ring rounded text-primary-500 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-200"
+				>
+					<IconHistory size={14} aria-hidden="true" class="me-1 inline-block align-[-2px]" />{s(
+						'story.previousStory.label',
+					) || 'Update to:'}
+					<!-- dir-auto-ok: the earlier story's headline, which may be in another language than this story -->
+					<span dir="auto" class="underline underline-offset-2">{updateLink.title}</span>
+				</a>
+			</p>
+		{/if}
+		{#if twinMain}
+			<p>
+				{@render storyLink(
+					twinMain.url,
+					s('story.twinStory.mainLabel', { category: twinMain.category }, true) ??
+						`Main story in ${twinMain.category}:`,
+					twinMain.title,
+				)}
+			</p>
+		{/if}
+		{#each twinAngles as angle (angle.url)}
+			<p>
+				{@render storyLink(
+					angle.url,
+					s('story.twinStory.angleLabel', { category: angle.category }, true) ??
+						`Also in ${angle.category}:`,
+					angle.title,
+				)}
+			</p>
+		{/each}
+	</div>
 {/if}
 
 <!-- Assistant question input (below title, full width) -->

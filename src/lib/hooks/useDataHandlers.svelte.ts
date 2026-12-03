@@ -1,5 +1,11 @@
 import { browser } from '$app/environment';
-import { isOnThisDay, STORIES_PER_CATEGORY } from '$lib/constants/categories';
+import { storyLanguageFor } from '$lib/client/storyLanguage.svelte';
+import {
+	isComingUp,
+	isOnThisDay,
+	isSpecialCategory,
+	STORIES_PER_CATEGORY,
+} from '$lib/constants/categories';
 import {
 	categorySettings,
 	displaySettings,
@@ -64,7 +70,13 @@ export function useDataHandlers(
 		s: (key: string) => string;
 	},
 ) {
-	function handleDataLoaded(seed: SeedData, opts: { initialMount?: boolean } = {}) {
+	function handleDataLoaded(
+		seed: SeedData,
+		// clientFallback: an initial seed fetched by the browser because SSR had
+		// none. It carries no cookie-derived experimental flags, so the ones the
+		// layout already loaded must be kept.
+		opts: { initialMount?: boolean; clientFallback?: boolean } = {},
+	) {
 		// Reload semantics: clear stale per-batch state. On the very first
 		// (initial-mount) call this is a no-op since these fields start empty.
 		state.isLoadingCategory = false;
@@ -73,6 +85,11 @@ export function useDataHandlers(
 		state.onThisDayEvents = [];
 		batchGeneration++;
 		inFlightCategoryFetches.clear();
+		storyLanguages.clear();
+		requestedLanguages.clear();
+		for (const [categoryId, lang] of Object.entries(seed.storyLanguages ?? {})) {
+			storyLanguages.set(categoryId, lang);
+		}
 		state.loadingCategories = {};
 		helpers.closeSourceOverlay();
 		helpers.closeWikipediaPopup();
@@ -104,7 +121,7 @@ export function useDataHandlers(
 		// Always invoked (even with an absent seed) so the module-level state
 		// resets to defaults — see experimental.seedFromSSR for the cross-
 		// request leak this prevents on adapter-node.
-		if (opts.initialMount) {
+		if (opts.initialMount && !opts.clientFallback) {
 			experimental.seedFromSSR(seed.experimental);
 		}
 
@@ -164,7 +181,7 @@ export function useDataHandlers(
 		const isReload = !opts.initialMount && state.currentCategory;
 		const urlParams = browser ? helpers.parseInitialUrl() : {};
 		const enabledForLoading = browser
-			? categorySettings.enabled.filter((c) => !isOnThisDay(c))
+			? categorySettings.enabled.filter((c) => !isSpecialCategory(c))
 			: [];
 		const targetCategory = isReload
 			? state.currentCategory
@@ -225,7 +242,7 @@ export function useDataHandlers(
 
 		// If the seed didn't include stories for the target category (e.g.
 		// time-travel reload only ships the current category), fetch them now.
-		if (state.stories.length === 0 && !isOnThisDay(targetCategory)) {
+		if (state.stories.length === 0 && !isSpecialCategory(targetCategory)) {
 			loadStoriesForCategory(targetCategory);
 		}
 
@@ -253,7 +270,17 @@ export function useDataHandlers(
 
 	// Tracks in-flight category fetches so two near-simultaneous calls (e.g.
 	// hover-prefetch + click) for the same category coalesce into one request.
+	// Keyed by category and language, so a request in the old language isn't
+	// joined after the language changes.
 	const inFlightCategoryFetches = new Map<string, Promise<void>>();
+	// The `lang` each cached category was loaded with. Under the Default content
+	// language it changes when the reader adds the category as a tab or picks
+	// "Show original" (KNEWS-532), and the cached stories must be reloaded.
+	const storyLanguages = new Map<string, string>();
+	// The `lang` of each category's latest request still in flight. A request
+	// is only replaced by one in another language, so the latest one owns the
+	// category's loading markers.
+	const requestedLanguages = new Map<string, string>();
 	// Incremented on every batch switch (handleDataLoaded). In-flight fetches
 	// that resolve after a batch change check this to avoid writing stale data.
 	let batchGeneration = 0;
@@ -267,6 +294,15 @@ export function useDataHandlers(
 	async function loadStoriesForCategory(categoryId: string, opts: { prefetch?: boolean } = {}) {
 		const prefetch = opts.prefetch === true;
 
+		// Coming Up (KNEWS-555) loads its own events; it has no stories.
+		if (isComingUp(categoryId)) {
+			if (prefetch) return;
+			state.stories = [];
+			state.lastLoadedCategory = categoryId;
+			state.isLoadingCategory = false;
+			return;
+		}
+
 		if (isOnThisDay(categoryId)) {
 			if (prefetch) return;
 			state.isLoadingCategory = true;
@@ -276,8 +312,11 @@ export function useDataHandlers(
 			return;
 		}
 
+		const lang = storyLanguageFor(categoryId);
+		const fetchKey = `${categoryId}|${lang}`;
 		const cached = state.allCategoryStories[categoryId];
-		if (cached?.length) {
+		// Seeds without storyLanguages (file mode) count as the current language.
+		if (cached?.length && (storyLanguages.get(categoryId) ?? lang) === lang) {
 			if (!prefetch) {
 				state.stories = cached;
 				state.lastLoadedCategory = categoryId;
@@ -295,14 +334,19 @@ export function useDataHandlers(
 			state.lastLoadedCategory = categoryId;
 		}
 
-		const existing = inFlightCategoryFetches.get(categoryId);
+		const existing = inFlightCategoryFetches.get(fetchKey);
 		if (existing) {
 			await existing;
-			if (!prefetch) {
-				state.stories = state.allCategoryStories[categoryId] || [];
+			if (prefetch || state.lastLoadedCategory !== categoryId) return;
+			// A successful request always writes the key, even with zero stories.
+			const joined = state.allCategoryStories[categoryId];
+			if (joined && storyLanguages.get(categoryId) === lang) {
+				state.stories = joined;
 				state.isLoadingCategory = false;
+				return;
 			}
-			return;
+			// The shared request (usually a background prefetch) failed. Fetch
+			// again for this click instead of leaving the tab empty.
 		}
 
 		const categoryUuid = state.categoryMap[categoryId];
@@ -317,18 +361,22 @@ export function useDataHandlers(
 
 		const gen = batchGeneration;
 		state.loadingCategories[categoryId] = true;
+		requestedLanguages.set(categoryId, lang);
 		const fetchPromise = (async () => {
 			try {
 				const result = await dataService.loadStories(
 					state.currentBatchId,
 					categoryUuid,
 					STORIES_PER_CATEGORY,
-					languageSettings.getLanguageForAPI(),
+					lang,
 				);
-				// Discard if a batch switch happened while this was in flight
-				if (gen !== batchGeneration) return;
+				// Discard if a batch switch happened while this was in flight, or the
+				// category is now shown in another language.
+				if (gen !== batchGeneration || storyLanguageFor(categoryId) !== lang) return;
 				state.allCategoryStories[categoryId] = result.stories;
-				if (!prefetch) {
+				storyLanguages.set(categoryId, lang);
+				// The user may have switched tabs while this was in flight.
+				if (!prefetch && state.lastLoadedCategory === categoryId) {
 					state.stories = result.stories;
 					state.totalReadCount = result.readCount;
 					state.lastUpdated = formatTimeAgo(result.timestamp, helpers.s);
@@ -341,17 +389,23 @@ export function useDataHandlers(
 				// its cleanup would wipe the *newer* request's loading marker and
 				// in-flight entry — killing that category's skeleton early and
 				// defeating the dedupe. Only the current generation cleans up.
+				// Likewise a request in another language replaced by a newer one
+				// leaves the loading markers to that one; when nothing replaced it,
+				// it clears them, so the category doesn't stay loading.
 				if (gen === batchGeneration) {
-					if (!prefetch) {
-						state.isLoadingCategory = false;
+					inFlightCategoryFetches.delete(fetchKey);
+					if (requestedLanguages.get(categoryId) === lang) {
+						requestedLanguages.delete(categoryId);
+						if (!prefetch && state.lastLoadedCategory === categoryId) {
+							state.isLoadingCategory = false;
+						}
+						delete state.loadingCategories[categoryId];
 					}
-					delete state.loadingCategories[categoryId];
-					inFlightCategoryFetches.delete(categoryId);
 				}
 			}
 		})();
 
-		inFlightCategoryFetches.set(categoryId, fetchPromise);
+		inFlightCategoryFetches.set(fetchKey, fetchPromise);
 		await fetchPromise;
 	}
 
@@ -371,5 +425,11 @@ export function useDataHandlers(
 		handleDataError,
 		loadStoriesForCategory,
 		loadOnThisDayEvents,
+		/**
+		 * The `lang` a category's stories are being loaded in, else the one its
+		 * cached stories were loaded with, if known.
+		 */
+		loadedStoryLanguage: (categoryId: string) =>
+			requestedLanguages.get(categoryId) ?? storyLanguages.get(categoryId),
 	};
 }

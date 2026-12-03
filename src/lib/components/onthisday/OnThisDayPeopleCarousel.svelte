@@ -6,6 +6,7 @@ import { languageSettings } from '$lib/data/settings.svelte';
 import { batchService } from '$lib/services/batchService';
 import { fetchWikipediaContent } from '$lib/services/wikipediaService';
 import type { FilteredOnThisDayEvent } from '$lib/utils/contentFilter';
+import { sanitizeOnThisDayHtml } from '$lib/utils/onThisDayHtml';
 
 interface Props {
 	people: FilteredOnThisDayEvent[];
@@ -211,9 +212,9 @@ $effect(() => {
 											alt="placeholder"
 										/>
 										<span class="text-left text-sm text-primary-700" dir="auto">
-											{@html person.content.replace(
-												/href=/g,
-												'class="underline text-primary-800 hover:text-primary-600 cursor-pointer transition-colors" href=',
+											{@html sanitizeOnThisDayHtml(
+												person.content,
+												'underline text-primary-800 hover:text-primary-600 cursor-pointer transition-colors',
 											)}
 										</span>
 									</div>
@@ -301,9 +302,9 @@ $effect(() => {
 					</span>
 					<!-- Content -->
 					<span class="text-sm text-primary-700" dir="auto">
-						{@html person.content.replace(
-							/href=/g,
-							'class="underline text-primary-800 hover:text-primary-600 cursor-pointer transition-colors" href=',
+						{@html sanitizeOnThisDayHtml(
+							person.content,
+							'underline text-primary-800 hover:text-primary-600 cursor-pointer transition-colors',
 						)}
 					</span>
 				</div>

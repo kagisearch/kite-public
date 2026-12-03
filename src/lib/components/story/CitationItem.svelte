@@ -3,6 +3,7 @@ import { s } from '$lib/client/localization.svelte';
 import FaviconImage from '$lib/components/common/FaviconImage.svelte';
 import type { Article, LocalizerFunction } from '$lib/types';
 import { getTimeAgo } from '$lib/utils/getTimeAgo';
+import { safeHref } from '$lib/utils/safeHref';
 
 interface Props {
 	item: { article: Article | null; number: number; isCommon?: boolean };
@@ -84,7 +85,7 @@ const dateClasses = $derived(isMobile ? 'mt-1' : 'mt-0.5 text-xs');
 	</div>
 	<div class={marginClasses}>
 		<a
-			href={item.article.link}
+			href={safeHref(item.article.link)}
 			target="_blank"
 			rel="noopener noreferrer"
 			class="text-primary-600 hover:underline {linkClasses} block"

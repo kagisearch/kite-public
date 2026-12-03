@@ -8,6 +8,7 @@ import { preferredSources } from '$lib/stores/preferredSources.svelte.js';
 import { sourcesPrefs } from '$lib/stores/sourcesPrefs.svelte.js';
 import type { LocalizerFunction, MediaInfo } from '$lib/types';
 import { getMostRecentArticleDate, getTimeAgo } from '$lib/utils/getTimeAgo';
+import { safeHref } from '$lib/utils/safeHref';
 import { IconLock } from '@tabler/icons-svelte';
 
 // Props
@@ -154,7 +155,7 @@ async function handleSourceClick(event: MouseEvent, domain: any) {
 		{#each sortedDomains as domain, index}
 			{#if index < visibleSources || sourcesPrefs.expanded}
 				<a
-					href={getMostRecentArticleUrl(domain) || '#'}
+					href={safeHref(getMostRecentArticleUrl(domain))}
 					target="_blank"
 					rel="noopener noreferrer"
 					class="flex w-full flex-col items-start space-y-1 rounded-lg py-2 ps-2 text-start transition-colors hover:bg-primary-50 focus-visible-ring"

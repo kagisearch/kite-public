@@ -21,6 +21,12 @@ export function usePageState() {
 	let storyCountOverride = $state<number | null>(null);
 	let showOnboarding = $state(false);
 	let showSearchModal = $state(false);
+	// Query from a /search?q= link (KNEWS-558); null once the modal has used it.
+	let pendingSearchQuery = $state<string | null>(
+		browser && new URLSearchParams(window.location.search).has('q')
+			? (new URLSearchParams(window.location.search).get('q') ?? '').trim()
+			: null,
+	);
 	let isSharedArticleView = $state(false);
 	let sharedArticleIndex = $state<number | null>(null);
 	let sharedClusterId = $state<number | null>(null);
@@ -150,6 +156,12 @@ export function usePageState() {
 		},
 		set showSearchModal(value) {
 			showSearchModal = value;
+		},
+		get pendingSearchQuery() {
+			return pendingSearchQuery;
+		},
+		set pendingSearchQuery(value) {
+			pendingSearchQuery = value;
 		},
 		get isSharedArticleView() {
 			return isSharedArticleView;

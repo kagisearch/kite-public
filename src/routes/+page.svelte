@@ -1,10 +1,12 @@
 <script lang="ts">
 import { browser } from '$app/environment';
 import { page } from '$app/state';
+import { currentAppUrl } from '$lib/client/appUrl';
 import { s } from '$lib/client/localization.svelte';
 import AppUpdateBanner from '$lib/components/AppUpdateBanner.svelte';
 import BackToTop from '$lib/components/BackToTop.svelte';
 import CategoryNavigation from '$lib/components/CategoryNavigation.svelte';
+import ComingUp from '$lib/components/ComingUp.svelte';
 import DataLoader from '$lib/components/DataLoader.svelte';
 import Footer from '$lib/components/Footer.svelte';
 import Header from '$lib/components/Header.svelte';
@@ -31,7 +33,9 @@ import NHLStandings from '$lib/components/nhl/NHLStandings.svelte';
 import { SearchModal } from '$lib/components/search';
 import StoryCardSkeleton from '$lib/components/story/StoryCardSkeleton.svelte';
 import Weather from '$lib/components/weather/Weather.svelte';
+import { isSpecialCategory } from '$lib/constants/categories';
 import { syncKnPrefsCookie } from '$lib/data/knPrefsCookie';
+import { fetchSeed } from '$lib/data/seedLoader';
 import {
 	categorySettings,
 	displaySettings,
@@ -41,6 +45,7 @@ import {
 	settingsModalState,
 } from '$lib/data/settings.svelte.js';
 import { useCategoryManager } from '$lib/hooks/useCategoryManager.svelte';
+import { useCategoryPrefetch } from '$lib/hooks/useCategoryPrefetch.svelte';
 import { useDataHandlers } from '$lib/hooks/useDataHandlers.svelte';
 import { usePageDerived } from '$lib/hooks/usePageDerived.svelte';
 import { usePageEffects } from '$lib/hooks/usePageEffects.svelte';
@@ -60,7 +65,7 @@ import type { Category } from '$lib/types';
 import type { SeedData } from '$lib/types/seed';
 import { categorySwipeHandler } from '$lib/utils/categorySwipeHandler';
 import { clearImageCache, extractStoryImages, getImageCacheStats } from '$lib/utils/imagePreloader';
-import { untrack } from 'svelte';
+import { onMount, untrack } from 'svelte';
 
 // Helper function for layout width class
 function getContainerWidthClass(): string {
@@ -125,6 +130,14 @@ const derived = usePageDerived(() => ({
 	loadingCategories: state.loadingCategories,
 	storyCountOverride: state.storyCountOverride,
 }));
+
+// Coming Up (KNEWS-555) in a single-page layout, which has no tabs: the edition has it and the reader enabled it.
+function comingUpInSinglePage() {
+	return (
+		state.categories.some((c) => c.id === 'comingup') &&
+		categorySettings.enabled.includes('comingup')
+	);
+}
 
 function showCategoryNavigation() {
 	return (
@@ -192,10 +205,20 @@ if (browser && page.url.searchParams.get('view') === 'chaos') {
 	state.chaosModalOpen = true;
 }
 
+// Detect ?q= on initial page load (the /search?q= URL lands here, KNEWS-558):
+// open the search modal with the query once stories are loaded, so the local
+// results have something to search.
+$effect(() => {
+	if (state.pendingSearchQuery !== null && state.dataLoaded) {
+		state.showSearchModal = true;
+	}
+});
+
 // Helper functions
 const parseInitialUrl = (): NavigationParams => {
 	if (!browser) return {};
-	return UrlNavigationService.parseUrl(page.url);
+	// After Back/Forward, the URL the reader last saw (KNEWS-512).
+	return UrlNavigationService.parseUrl(currentAppUrl());
 };
 
 // Helpers composable
@@ -523,6 +546,33 @@ untrack(() => {
 	}
 });
 
+// No SSR seed means the server-side load failed (a DB blip, or a broken query
+// as in KNEWS-513). Load the same seed through the API instead of leaving the
+// page on "Loading stories..." for good.
+onMount(() => {
+	if (data.initialData) return;
+	let active = true;
+	// Deferred: the layout's onMount, which loads the saved language and
+	// categories from localStorage, runs after this child's onMount.
+	const timer = setTimeout(async () => {
+		const url = parseInitialUrl();
+		const seed = await fetchSeed(globalThis.fetch, {
+			batchId: url.batchId ?? undefined,
+			lang: languageSettings.getLanguageForAPI(),
+			currentCategory:
+				url.categoryId || categorySettings.enabled.find((c) => !isSpecialCategory(c)) || undefined,
+		});
+		// Skip it if the reader left, or a reload (language, time travel) already
+		// loaded newer data.
+		if (!seed || !active || state.dataLoaded) return;
+		dataHandlers.handleDataLoaded(seed, { initialMount: true, clientFallback: true });
+	});
+	return () => {
+		active = false;
+		clearTimeout(timer);
+	};
+});
+
 // Page setup (onMount)
 usePageSetup({
 	parseInitialUrl,
@@ -547,10 +597,24 @@ usePageEffects(() => ({
 	temporaryCategory: state.temporaryCategory,
 	lastLoadedCategory: state.lastLoadedCategory,
 	loadStoriesForCategory: dataHandlers.loadStoriesForCategory,
+	loadedStoryLanguage: dataHandlers.loadedStoryLanguage,
 	handleCategoryChange: categoryManager.handleCategoryChange,
 	setCurrentCategory: (v) => {
 		state.currentCategory = v;
 	},
+}));
+
+// Background-warm the other tabs so a first switch doesn't show the skeleton
+useCategoryPrefetch(() => ({
+	dataLoaded: state.dataLoaded,
+	isSinglePageMode: derived.isSinglePageMode,
+	isLoadingCategory: state.isLoadingCategory,
+	orderedCategories: derived.orderedCategories,
+	currentCategory: state.currentCategory,
+	allCategoryStories: state.allCategoryStories,
+	categoryMap: state.categoryMap,
+	loadingCategories: state.loadingCategories,
+	loadStoriesForCategory: dataHandlers.loadStoriesForCategory,
 }));
 
 // Parse initial URL once for single page scroll target
@@ -922,6 +986,22 @@ if (browser && typeof window !== 'undefined') {
 								<StoryCardSkeleton variant={i} />
 							{/each}
 						</div>
+					{:else if state.currentCategory === 'comingup'}
+						<!-- Before single-page layouts: Coming Up has no stories to merge into them,
+						     so a /latest/comingup link opens the calendar in every layout. -->
+						{#if derived.isSinglePageMode}
+							<button
+								type="button"
+								class="focus-visible-ring mt-4 rounded text-sm font-medium text-primary-600 hover:text-primary-800"
+								onclick={() =>
+									categoryManager.handleCategoryChange(
+										categorySettings.enabled.find((c) => !isSpecialCategory(c)) ?? '',
+									)}
+							>
+								← {s('comingUp.backToStories', undefined, true) ?? 'Back to stories'}
+							</button>
+						{/if}
+						<ComingUp batchId={state.currentBatchId} batchCreatedAt={state.currentBatchCreatedAt} />
 					{:else if derived.isSinglePageMode}
 						<StoryList
 							bind:this={state.storyList}
@@ -949,6 +1029,17 @@ if (browser && typeof window !== 'undefined') {
 							filteredCountOverride={derived.singlePageHiddenCount}
 							onDisplayedStoriesChange={(stories) => (state.visibleStories = stories)}
 						/>
+						<!-- Single-page layouts have no category tabs: link to Coming Up when the reader has it on. -->
+						{#if comingUpInSinglePage()}
+							<button
+								type="button"
+								class="focus-visible-ring mt-6 rounded text-sm font-medium text-primary-600 hover:text-primary-800"
+								onclick={() => categoryManager.handleCategoryChange('comingup')}
+							>
+								{s('comingUp.openFromSinglePage', undefined, true) ??
+									'Coming Up: scheduled events in the news'} →
+							</button>
+						{/if}
 					{:else if state.currentCategory === 'onthisday'}
 						<OnThisDay
 							stories={state.onThisDayEvents}
@@ -1066,6 +1157,8 @@ if (browser && typeof window !== 'undefined') {
 	allCategoryStories={state.allCategoryStories}
 	categories={state.categories}
 	currentCategory={state.currentCategory}
+	initialQuery={state.pendingSearchQuery ?? ''}
+	onInitialQueryUsed={() => (state.pendingSearchQuery = null)}
 	onClose={() => (state.showSearchModal = false)}
 	onSelectStory={helpers.handleSearchSelectStory}
 />

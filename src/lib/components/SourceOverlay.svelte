@@ -4,6 +4,7 @@ import Tooltip from '$lib/components/Tooltip.svelte';
 import FaviconImage from '$lib/components/common/FaviconImage.svelte';
 import { preferredSources } from '$lib/stores/preferredSources.svelte.js';
 import { getTimeAgo } from '$lib/utils/getTimeAgo';
+import { safeHref } from '$lib/utils/safeHref';
 import { scrollLock } from '$lib/utils/scrollLock.js';
 import {
 	IconBuilding,
@@ -311,7 +312,7 @@ function handleBackdropClick(event: MouseEvent) {
 							{/if}
 							<div class="min-w-0">
 								<a
-									href={article.link}
+									href={safeHref(article.link)}
 									target="_blank"
 									rel="noopener noreferrer"
 									class="hover:underline"

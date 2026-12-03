@@ -2,6 +2,7 @@
 import { browser } from '$app/environment';
 import { s } from '$lib/client/localization.svelte';
 import { fetchWikipediaContent, type WikipediaContent } from '$lib/services/wikipediaService';
+import { safeHref } from '$lib/utils/safeHref';
 import { scrollLock } from '$lib/utils/scrollLock';
 import { arrow, flip, offset, shift, size, useFloating } from '@skeletonlabs/floating-ui-svelte';
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-svelte';
@@ -410,7 +411,7 @@ onDestroy(() => {
 								<p class="text-primary-700" dir="auto">{tooltipContent}</p>
 								{#if tooltipWikiUrl}
 									<a
-										href={tooltipWikiUrl}
+										href={safeHref(tooltipWikiUrl)}
 										target="_blank"
 										rel="noopener noreferrer"
 										class="mt-4 inline-block rounded-lg bg-accent-links px-4 py-2 text-on-accent hover:opacity-90"

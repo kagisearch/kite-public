@@ -109,7 +109,7 @@ export function usePageSetup(options: PageSetupOptions) {
 		window.addEventListener('popstate', handlePopState);
 
 		// Register data reload callback
-		dataReloadService.beforeReload(() => {
+		const unsubscribeBeforeReload = dataReloadService.beforeReload(() => {
 			console.log('[UI] Data reload starting - showing loading indicator');
 			options.setIsLoadingCategory(true);
 		});
@@ -140,6 +140,7 @@ export function usePageSetup(options: PageSetupOptions) {
 			window.removeEventListener('hashchange', handleHashChange);
 			window.removeEventListener('popstate', handlePopState);
 			unsubscribeBatchNotifications();
+			unsubscribeBeforeReload();
 			appUpdateService.stop();
 		};
 	});

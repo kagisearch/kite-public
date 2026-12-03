@@ -60,6 +60,64 @@ export interface Correction {
 	changedFields: string[];
 }
 
+export interface PreviousStoryLink {
+	title: string;
+	url: string;
+}
+
+/** Another category's story on the same event (KNEWS-522): its headline, canonical URL and category. */
+export interface TwinStoryLink extends PreviousStoryLink {
+	/** The story's cluster id, so reading one marks the others read too */
+	cluster_id: string;
+	/** The story's category row id in its batch (read-history sync) */
+	category_uuid: string;
+	/** Category slug, e.g. `world` */
+	category_id: string;
+	/** The category's name in the pipeline, e.g. `World`; localized on the client */
+	category_name: string;
+}
+
+/**
+ * An upcoming event the edition's stories mention (KNEWS-555). `date` is a
+ * day, month or year: "2026-11-03", "2026-11" or "2027".
+ */
+export interface ComingUpEvent {
+	date: string;
+	title: string;
+	/** The stories that mention it, the one most about it first */
+	stories: TwinStoryLink[];
+}
+
+/** A World story driving the chaos index (KNEWS-514): its headline and canonical URL. */
+export interface ChaosDriver {
+	title: string;
+	url: string;
+}
+
+/** An earlier story in a story's thread, "The story so far" (KNEWS-502). */
+export interface StoryThreadEntry {
+	title: string;
+	url: string;
+	/** When that edition was published (ISO 8601). */
+	date: string;
+	/** `split`: this story grew out of it; `continuation`: an earlier development of the same event. */
+	relation: 'continuation' | 'split';
+}
+
+/**
+ * A story that spoils the plot of a show, film, book or game (KNEWS-570). The
+ * story's `title` is then a spoiler-free headline; the real one is here, and
+ * the story stays hidden until the reader chooses to see it.
+ */
+export interface StorySpoiler {
+	/** The work and the part it spoils, e.g. "House of the Dragon season 3". */
+	spoils: string;
+	/** The real headline. */
+	title: string;
+	/** Spoiler-free: what kind of plot point the story reveals and where, never what happens. */
+	reason?: string;
+}
+
 export interface Story {
 	id?: string;
 	cluster_number: number;
@@ -72,6 +130,7 @@ export interface Story {
 	preTranslatedFields?: string[];
 	category: string;
 	title: string;
+	spoiler?: StorySpoiler | null;
 	short_summary: string;
 	did_you_know?: string | null;
 	talking_points?: string[] | null;
@@ -121,6 +180,14 @@ export interface Story {
 	articles: Article[];
 	domains?: Domain[];
 	corrections?: Correction[];
+	/** The previous edition's story this one continues (KNEWS-497); resolved to `previous_story` server-side */
+	previous_cluster_id?: string;
+	/** Headline and link of the previous edition's story this one continues (KNEWS-497) */
+	previous_story?: PreviousStoryLink;
+	/** Today's main story on this event in another category, when this story is an angle on it (KNEWS-522) */
+	main_story?: TwinStoryLink;
+	/** Other categories' stories on this event today (KNEWS-522): the angles on this main story, or a twin's sibling angles */
+	other_angles?: TwinStoryLink[];
 	expanded?: boolean;
 	/** Whether a translation is available for the requested language (false = needs on-demand translation) */
 	translationAvailable?: boolean;
@@ -271,6 +338,7 @@ export interface BatchCategoriesResponse {
 	batchId: string;
 	createdAt: string;
 	hasOnThisDay: boolean;
+	hasComingUp?: boolean;
 	categories: Array<{
 		id: string;
 		categoryId: string;

@@ -3,6 +3,7 @@ import { s } from '$lib/client/localization.svelte';
 import type { Article, LocalizerFunction } from '$lib/types';
 import { getCitedArticlesForText } from '$lib/utils/citationAggregator';
 import { type CitationMapping, replaceWithNumberedCitations } from '$lib/utils/citationContext';
+import { safeHref } from '$lib/utils/safeHref';
 import { parseStructuredText } from '$lib/utils/textParsing';
 import CitationText from './CitationText.svelte';
 import SelectableText from './SelectableText.svelte';
@@ -218,7 +219,7 @@ $effect(() => {
 								     in TRANSLATION_BLACKLIST), so they stay in whatever script the
 								     publisher uses regardless of the story's language. -->
 								<a
-									href={source.url}
+									href={safeHref(source.url)}
 									target="_blank"
 									rel="noopener noreferrer"
 									class="text-[#183FDC] hover:underline dark:text-[#5B89FF]"

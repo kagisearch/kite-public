@@ -12,6 +12,22 @@ export function isOnThisDay(categoryId: string): boolean {
 }
 
 /**
+ * Pseudo-category id for "Coming Up" (KNEWS-555): the upcoming events the
+ * edition's stories mention. Like On This Day, it has no stories of its own;
+ * the batch flags it and the frontend appends it to the categories list.
+ */
+export const COMING_UP_ID = 'comingup';
+
+export function isComingUp(categoryId: string): boolean {
+	return categoryId.toLowerCase() === COMING_UP_ID;
+}
+
+/** A pseudo-category with its own view instead of a story list. */
+export function isSpecialCategory(categoryId: string): boolean {
+	return isOnThisDay(categoryId) || isComingUp(categoryId);
+}
+
+/**
  * Maximum stories returned per category. The UI renders up to this many at
  * once; both the SSR seed and the on-demand stories endpoint cap at this
  * value. The public API still allows clients to override via ?limit=, up
@@ -37,6 +53,7 @@ export const DEFAULT_ENABLED_CATEGORIES = [
 	'sports',
 	'gaming',
 	ONTHISDAY_ID,
+	COMING_UP_ID,
 ];
 
 /**
@@ -50,11 +67,12 @@ export const KN_PREFS_COOKIE = 'kn_prefs';
 
 /**
  * Build the frontend Category[] list + id→UUID map from raw DB/API rows.
- * Appends the OnThisDay pseudo-category when the batch has it.
+ * Appends the OnThisDay and Coming Up pseudo-categories when the batch has them.
  */
 export function buildCategoryList(
 	raw: Array<{ id: string; categoryId: string; categoryName: string }>,
 	hasOnThisDay: boolean,
+	hasComingUp = false,
 ): { categories: Array<{ id: string; name: string }>; categoryMap: Record<string, string> } {
 	const categoryMap: Record<string, string> = {};
 	const categories = raw.map((cat) => {
@@ -63,6 +81,9 @@ export function buildCategoryList(
 	});
 	if (hasOnThisDay) {
 		categories.push({ id: ONTHISDAY_ID, name: 'On This Day' });
+	}
+	if (hasComingUp) {
+		categories.push({ id: COMING_UP_ID, name: 'Coming Up' });
 	}
 	return { categories, categoryMap };
 }

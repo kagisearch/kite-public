@@ -1,6 +1,10 @@
 <script lang="ts">
 import { imagePreloadingService } from '$lib/services/imagePreloadingService';
 import { preloadingConfig } from '$lib/stores/preloadingConfig.svelte';
+import SettingRow from './ui/SettingRow.svelte';
+import SettingsSection from './ui/SettingsSection.svelte';
+import Toggle from './ui/Toggle.svelte';
+import { IconDatabase, IconPhoto } from '@tabler/icons-svelte';
 
 // Get current cache stats
 let cacheStats = $state(imagePreloadingService.getCacheStats());
@@ -16,128 +20,114 @@ $effect(() => {
 });
 </script>
 
-<div class="space-y-4">
-	<h3 class="text-sm font-medium text-primary">Image Preloading (Debug)</h3>
-
-	<!-- Enable/Disable Preloading -->
-	<div class="flex items-center justify-between">
-		<label for="preloading-enabled" class="text-sm text-primary-700">
-			Enable image preloading
-		</label>
-		<input
+<SettingsSection title="Image Preloading (Debug)" icon={IconPhoto}>
+	<SettingRow label="Enable image preloading" for="preloading-enabled">
+		<Toggle
 			id="preloading-enabled"
-			type="checkbox"
 			checked={preloadingConfig.enabled}
-			onchange={(e) => preloadingConfig.setEnabled(e.currentTarget.checked)}
-			class="h-4 w-4 rounded border-primary-200 text-accent-links focus:ring-focus-ring"
+			onChange={(checked) => preloadingConfig.setEnabled(checked)}
 		/>
-	</div>
+	</SettingRow>
 
-	<!-- Enable on Mobile -->
-	<div class="flex items-center justify-between">
-		<label for="preloading-mobile" class="text-sm text-primary-700">
-			Enable on mobile devices
-			<span class="block text-xs text-primary-600"> May increase data usage </span>
-		</label>
-		<input
+	<SettingRow
+		label="Enable on mobile devices"
+		description="May increase data usage"
+		for="preloading-mobile"
+	>
+		<Toggle
 			id="preloading-mobile"
-			type="checkbox"
 			checked={preloadingConfig.enableOnMobile}
-			onchange={(e) => preloadingConfig.setEnableOnMobile(e.currentTarget.checked)}
-			class="h-4 w-4 rounded border-primary-200 text-accent-links focus:ring-focus-ring"
+			onChange={(checked) => preloadingConfig.setEnableOnMobile(checked)}
 		/>
-	</div>
+	</SettingRow>
 
-	<!-- Category Preload Delay -->
-	<div class="space-y-2">
-		<label for="category-delay" class="text-sm text-primary-700">
-			Category preload delay (ms)
-		</label>
-		<input
-			id="category-delay"
-			type="range"
-			min="0"
-			max="2000"
-			step="100"
-			value={preloadingConfig.categoryPreloadDelay}
-			oninput={(e) => preloadingConfig.setCategoryPreloadDelay(parseInt(e.currentTarget.value))}
-			aria-valuemin="0"
-			aria-valuemax="2000"
-			aria-valuenow={preloadingConfig.categoryPreloadDelay}
-			aria-valuetext="{preloadingConfig.categoryPreloadDelay} milliseconds"
-			class="w-full"
-		/>
-		<div class="text-xs text-primary-600 text-end">
-			{preloadingConfig.categoryPreloadDelay}ms
+	<SettingRow label="Category preload delay (ms)" for="category-delay" wide>
+		<div class="flex w-full items-center gap-3 @2xl:w-64">
+			<input
+				id="category-delay"
+				type="range"
+				min="0"
+				max="2000"
+				step="100"
+				value={preloadingConfig.categoryPreloadDelay}
+				oninput={(e) => preloadingConfig.setCategoryPreloadDelay(parseInt(e.currentTarget.value))}
+				aria-valuemin="0"
+				aria-valuemax="2000"
+				aria-valuenow={preloadingConfig.categoryPreloadDelay}
+				aria-valuetext="{preloadingConfig.categoryPreloadDelay} milliseconds"
+				class="min-w-0 flex-1 accent-purple-600"
+			/>
+			<span class="w-16 flex-none text-end text-xs text-primary-600 tabular-nums">
+				{preloadingConfig.categoryPreloadDelay}ms
+			</span>
 		</div>
-	</div>
+	</SettingRow>
 
 	<!-- Preload Timeout (Desktop only) -->
-	<div class="space-y-2">
-		<label for="preload-timeout" class="text-sm text-primary-700">
-			Desktop preload timeout (ms)
-			<span class="block text-xs text-primary-600"> Cancels slow downloads after this time </span>
-		</label>
-		<input
-			id="preload-timeout"
-			type="range"
-			min="0"
-			max="5000"
-			step="500"
-			value={preloadingConfig.preloadTimeout}
-			oninput={(e) => preloadingConfig.setPreloadTimeout(parseInt(e.currentTarget.value))}
-			aria-valuemin="0"
-			aria-valuemax="5000"
-			aria-valuenow={preloadingConfig.preloadTimeout}
-			aria-valuetext={preloadingConfig.preloadTimeout === 0
-				? 'Disabled'
-				: `${preloadingConfig.preloadTimeout} milliseconds`}
-			class="w-full"
-		/>
-		<div class="text-xs text-primary-600 text-end">
-			{preloadingConfig.preloadTimeout === 0 ? 'Disabled' : `${preloadingConfig.preloadTimeout}ms`}
+	<SettingRow
+		label="Desktop preload timeout (ms)"
+		description="Cancels slow downloads after this time"
+		for="preload-timeout"
+		wide
+	>
+		<div class="flex w-full items-center gap-3 @2xl:w-64">
+			<input
+				id="preload-timeout"
+				type="range"
+				min="0"
+				max="5000"
+				step="500"
+				value={preloadingConfig.preloadTimeout}
+				oninput={(e) => preloadingConfig.setPreloadTimeout(parseInt(e.currentTarget.value))}
+				aria-valuemin="0"
+				aria-valuemax="5000"
+				aria-valuenow={preloadingConfig.preloadTimeout}
+				aria-valuetext={preloadingConfig.preloadTimeout === 0
+					? 'Disabled'
+					: `${preloadingConfig.preloadTimeout} milliseconds`}
+				class="min-w-0 flex-1 accent-purple-600"
+			/>
+			<span class="w-16 flex-none text-end text-xs text-primary-600 tabular-nums">
+				{preloadingConfig.preloadTimeout === 0
+					? 'Disabled'
+					: `${preloadingConfig.preloadTimeout}ms`}
+			</span>
 		</div>
-	</div>
+	</SettingRow>
 
-	<!-- Cache Stats -->
-	<div class="mt-6 p-3 bg-primary-50 rounded-lg">
-		<h4 class="text-sm font-medium text-primary mb-2">Cache Statistics</h4>
-		<div class="space-y-1 text-xs text-primary-600">
-			<div class="flex justify-between">
-				<span>Cached images:</span>
-				<span class="font-mono">{cacheStats.cachedCount}</span>
-			</div>
-			<div class="flex justify-between">
-				<span>Downloading:</span>
-				<span class="font-mono">{cacheStats.downloadingCount}</span>
-			</div>
-			<div class="flex justify-between">
-				<span>Active preloads:</span>
-				<span class="font-mono">{cacheStats.downloadingCount || 0}</span>
-			</div>
-		</div>
-
-		<!-- Clear Cache Button -->
-		<button
-			onclick={() => {
-				imagePreloadingService.clearCache();
-				cacheStats = imagePreloadingService.getCacheStats();
-			}}
-			class="mt-3 w-full px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
-		>
-			Clear Image Cache
-		</button>
-	</div>
-
-	<!-- Debug Mode -->
-	<div class="flex items-center justify-between">
-		<label for="debug-logging" class="text-sm text-primary-700"> Enable debug logging </label>
-		<input
+	<SettingRow label="Enable debug logging" for="debug-logging">
+		<Toggle
 			id="debug-logging"
-			type="checkbox"
 			checked={preloadingConfig.debugLogging}
-			onchange={(e) => preloadingConfig.setDebugLogging(e.currentTarget.checked)}
-			class="h-4 w-4 rounded border-primary-200 text-accent-links focus:ring-focus-ring"
+			onChange={(checked) => preloadingConfig.setDebugLogging(checked)}
 		/>
-	</div>
-</div>
+	</SettingRow>
+</SettingsSection>
+
+<SettingsSection title="Cache Statistics" icon={IconDatabase}>
+	<dl class="text-sm">
+		<div class="flex justify-between gap-4 border-b border-primary-100 py-3">
+			<dt class="text-primary-700">Cached images:</dt>
+			<dd class="font-mono text-primary">{cacheStats.cachedCount}</dd>
+		</div>
+		<div class="flex justify-between gap-4 border-b border-primary-100 py-3">
+			<dt class="text-primary-700">Downloading:</dt>
+			<dd class="font-mono text-primary">{cacheStats.downloadingCount}</dd>
+		</div>
+		<div class="flex justify-between gap-4 border-b border-primary-100 py-3">
+			<dt class="text-primary-700">Active preloads:</dt>
+			<dd class="font-mono text-primary">{cacheStats.downloadingCount || 0}</dd>
+		</div>
+	</dl>
+
+	<!-- Clear Cache Button -->
+	<button
+		onclick={() => {
+			imagePreloadingService.clearCache();
+			cacheStats = imagePreloadingService.getCacheStats();
+		}}
+		class="mt-4 rounded-full bg-red-600 px-4 py-1.5 text-sm text-white transition-colors hover:bg-red-700 focus-visible-ring"
+	>
+		Clear Image Cache
+	</button>
+</SettingsSection>

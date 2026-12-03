@@ -6,6 +6,15 @@
 		<meta name="theme-color" content="#ffffff" id="theme-color" />
 		<title>Kagi News</title>
 		<link rel="manifest" href="%sveltekit.assets%/manifest.json" />
+		<link
+			rel="search"
+			type="application/opensearchdescription+xml"
+			title="Kagi News"
+			href="/opensearch"
+		/>
+		<!-- favicon.ico is for browsers that skip the SVG for tab icons; without
+		     it they fall back to the solid apple-touch-icon and tabs disagree. -->
+		<link rel="icon" href="%sveltekit.assets%/favicon.ico" sizes="32x32" />
 		<link rel="icon" type="image/svg+xml" href="%sveltekit.assets%/favicon.svg" />
 		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
 
@@ -200,257 +209,257 @@
 
 		<!-- Inlined by transformPageChunk in hooks.server.ts: shared
 	     compactContentFilter helpers from $lib/data/contentFilterCompact. -->
-		<script>/*__KN_COMPACT_HELPERS__*/</script>
+		<script>
+			/*__KN_COMPACT_HELPERS__*/
+		</script>
 
 		<!-- Mirror localStorage prefs into cookies so SSR can render the same
 	     structural shell. Reloads only after a successful cookie write.
 	     Calls into window.__knFilterCompact for the content-filter shape so
 	     this stays in lockstep with the canonical compactContentFilterPrefs. -->
 		<script>
-				(() => {
-					try {
-						const secure = location.protocol === 'https:' ? '; secure' : '';
-						const cookieValue = (name) => {
-							const row = document.cookie.split('; ').find((row) => row.startsWith(`${name}=`));
-							return row ? row.slice(name.length + 1) : null;
-						};
+			(() => {
+				try {
+					const secure = location.protocol === 'https:' ? '; secure' : '';
+					const cookieValue = (name) => {
+						const row = document.cookie.split('; ').find((row) => row.startsWith(`${name}=`));
+						return row ? row.slice(name.length + 1) : null;
+					};
 
-						let shouldReload = false;
-						const reloadIfNeeded = () => {
-							if (shouldReload) location.replace(location.href);
-						};
+					let shouldReload = false;
+					const reloadIfNeeded = () => {
+						if (shouldReload) location.replace(location.href);
+					};
 
-						const storedUiLanguage = localStorage.getItem('kiteLanguage') || 'en';
-						const currentLocale = cookieValue('locale');
-						if (storedUiLanguage === 'default') {
-							if (currentLocale !== null) {
-								document.cookie = `locale=; path=/; max-age=0; samesite=lax${secure}`;
-								shouldReload = cookieValue('locale') === null;
-							}
-						} else {
-							const nextLocale = encodeURIComponent(storedUiLanguage);
-							if (currentLocale !== nextLocale) {
-								document.cookie = `locale=${nextLocale}; path=/; max-age=31536000; samesite=lax${secure}`;
-								shouldReload = cookieValue('locale') === nextLocale;
-							}
+					const storedUiLanguage = localStorage.getItem('kiteLanguage') || 'en';
+					const currentLocale = cookieValue('locale');
+					if (storedUiLanguage === 'default') {
+						if (currentLocale !== null) {
+							document.cookie = `locale=; path=/; max-age=0; samesite=lax${secure}`;
+							shouldReload = cookieValue('locale') === null;
 						}
-
-						const prefsCookie = cookieValue('kn_prefs');
-						let prefs = null;
-						if (prefsCookie) {
-							try {
-								const parsed = JSON.parse(decodeURIComponent(prefsCookie));
-								if (
-									parsed &&
-									typeof parsed === 'object' &&
-									Array.isArray(parsed.enabled) &&
-									typeof parsed.dataLang === 'string'
-								) {
-									prefs = parsed;
-								}
-							} catch (_e) {
-								prefs = null;
-							}
+					} else {
+						const nextLocale = encodeURIComponent(storedUiLanguage);
+						if (currentLocale !== nextLocale) {
+							document.cookie = `locale=${nextLocale}; path=/; max-age=31536000; samesite=lax${secure}`;
+							shouldReload = cookieValue('locale') === nextLocale;
 						}
+					}
 
-						const readLocalFirstRenderPrefs = () => {
-							const rawEnabled = localStorage.getItem('enabledCategories');
-							if (!rawEnabled) return null;
-
-							let rawEnabledArr = [];
-							try {
-								rawEnabledArr = JSON.parse(rawEnabled);
-							} catch (_e) {
-								return null;
-							}
-							if (!Array.isArray(rawEnabledArr) || rawEnabledArr.length === 0) return null;
-
-							// enabledCategories is a CRDT set with non-meaningful array order —
-							// project it into categoryOrder so enabled[0] matches the first tab
-							// the user sees in the nav. Mirrors syncKnPrefsCookie's logic.
-							const enabledSet = new Set(rawEnabledArr);
-							let orderArr = [];
-							try {
-								const parsedOrder = JSON.parse(localStorage.getItem('categoryOrder') || '[]');
-								if (Array.isArray(parsedOrder)) orderArr = parsedOrder;
-							} catch (_e) {}
-
-							const orderedEnabled = orderArr.filter((id) => enabledSet.has(id));
-							const orderedSet = new Set(orderedEnabled);
-							const missing = rawEnabledArr.filter((id) => !orderedSet.has(id));
-							const enabled = orderedEnabled.concat(missing);
-							if (enabled.length === 0) return null;
-
-							let dataLang = localStorage.getItem('dataLanguage') || 'default';
-							if (dataLang === 'custom') {
-								try {
-									const contentLanguagePrefs = JSON.parse(
-										localStorage.getItem('contentLanguages') || '[]',
-									);
-									const valid = Array.isArray(contentLanguagePrefs)
-										? contentLanguagePrefs.filter(
-												(l) => l !== 'default' && l !== 'source' && l !== 'custom',
-											)
-										: [];
-									dataLang = valid.length > 0 ? valid.join(',') : 'default';
-								} catch (_e) {
-									dataLang = 'default';
-								}
-							}
-
-							return { enabled, dataLang };
-						};
-
-						let changed = !prefs;
-						const localPrefs = readLocalFirstRenderPrefs();
-						if (!prefs) {
-							if (!localPrefs) {
-								reloadIfNeeded();
-								return;
-							}
-							prefs = localPrefs;
-						} else if (localPrefs) {
-							if (JSON.stringify(prefs.enabled) !== JSON.stringify(localPrefs.enabled)) {
-								prefs.enabled = localPrefs.enabled;
-								changed = true;
-							}
-							if (prefs.dataLang !== localPrefs.dataLang) {
-								prefs.dataLang = localPrefs.dataLang;
-								changed = true;
-							}
-						}
-
-						const display =
-							prefs.display && typeof prefs.display === 'object' && !Array.isArray(prefs.display)
-								? prefs.display
-								: {};
-						const readContentFilter = (existingContentFilter) => {
-							try {
-								const raw = localStorage.getItem('kite-content-filter');
-								if (!raw) return null;
-								const parsed = JSON.parse(raw);
-								if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-									return null;
-								}
-								// Inline preload runs without the 38KB preset JSON, so omit
-								// presetKeywords — customKeywords falls back to whatever the
-								// client persisted to localStorage (or carry over from the
-								// existing cookie) until the next saveSettings() rewrites it.
-								const carryoverCustom =
-									!parsed.customKeywords && existingContentFilter?.customKeywords
-										? { ...parsed, customKeywords: existingContentFilter.customKeywords }
-										: parsed;
-								return window.__knFilterCompact.compactContentFilter(carryoverCustom, {
-									presetLanguage:
-										localStorage.getItem('dataLanguage') || prefs.dataLang || 'default',
-								});
-							} catch (_e) {
-								return null;
-							}
-						};
-						const setDisplay = (key, value) => {
-							if (value === undefined || display[key] === value) return;
-							display[key] = value;
-							changed = true;
-						};
-
-						const fontSize = localStorage.getItem('fontSize');
-						if (['xs', 'small', 'normal', 'large', 'xl'].includes(fontSize)) {
-							setDisplay('fontSize', fontSize);
-						}
-						const rawStoryCount = localStorage.getItem('storyCount');
-						if (rawStoryCount !== null) {
-							const storyCount = Number(rawStoryCount);
-							if (Number.isInteger(storyCount)) {
-								setDisplay('storyCount', Math.max(3, Math.min(12, storyCount)));
-							}
-						}
-						const layoutWidth = localStorage.getItem('layoutWidth');
-						if (['normal', 'wide', 'full'].includes(layoutWidth)) {
-							setDisplay('layoutWidth', layoutWidth);
-						}
-						const categoryHeaderPosition = localStorage.getItem('categoryHeaderPosition');
-						if (['top', 'bottom'].includes(categoryHeaderPosition)) {
-							setDisplay('categoryHeaderPosition', categoryHeaderPosition);
-						}
-						const rawIntroShown = localStorage.getItem('introShown');
-						if (rawIntroShown !== null) {
-							setDisplay('introShown', rawIntroShown === 'true');
-						}
-						const singlePageMode = localStorage.getItem('singlePageMode');
-						if (['disabled', 'sequential', 'mixed', 'random'].includes(singlePageMode)) {
-							setDisplay('singlePageMode', singlePageMode);
-						}
-
-						const contentFilter = readContentFilter(prefs.contentFilter);
-						if (contentFilter) {
-							if (JSON.stringify(prefs.contentFilter || null) !== JSON.stringify(contentFilter)) {
-								prefs.contentFilter = contentFilter;
-								changed = true;
-							}
-						} else if (prefs.contentFilter !== undefined) {
-							delete prefs.contentFilter;
-							changed = true;
-						}
-
-						// Mirror experimental flags whose value affects the SSR shell.
-						let experimental = null;
+					const prefsCookie = cookieValue('kn_prefs');
+					let prefs = null;
+					if (prefsCookie) {
 						try {
-							const rawExperimental = localStorage.getItem('kite-experimental-features');
-							if (rawExperimental) {
-								const parsedExperimental = JSON.parse(rawExperimental);
-								if (parsedExperimental && typeof parsedExperimental === 'object') {
-									const exp = {};
-									if (typeof parsedExperimental.showChaosIndex === 'boolean') {
-										exp.showChaosIndex = parsedExperimental.showChaosIndex;
-									}
-									if (Object.keys(exp).length > 0) experimental = exp;
-								}
+							const parsed = JSON.parse(decodeURIComponent(prefsCookie));
+							if (
+								parsed &&
+								typeof parsed === 'object' &&
+								Array.isArray(parsed.enabled) &&
+								typeof parsed.dataLang === 'string'
+							) {
+								prefs = parsed;
 							}
 						} catch (_e) {
-							experimental = null;
+							prefs = null;
 						}
-						if (experimental) {
-							if (JSON.stringify(prefs.experimental || null) !== JSON.stringify(experimental)) {
-								prefs.experimental = experimental;
-								changed = true;
+					}
+
+					const readLocalFirstRenderPrefs = () => {
+						const rawEnabled = localStorage.getItem('enabledCategories');
+						if (!rawEnabled) return null;
+
+						let rawEnabledArr = [];
+						try {
+							rawEnabledArr = JSON.parse(rawEnabled);
+						} catch (_e) {
+							return null;
+						}
+						if (!Array.isArray(rawEnabledArr) || rawEnabledArr.length === 0) return null;
+
+						// enabledCategories is a CRDT set with non-meaningful array order —
+						// project it into categoryOrder so enabled[0] matches the first tab
+						// the user sees in the nav. Mirrors syncKnPrefsCookie's logic.
+						const enabledSet = new Set(rawEnabledArr);
+						let orderArr = [];
+						try {
+							const parsedOrder = JSON.parse(localStorage.getItem('categoryOrder') || '[]');
+							if (Array.isArray(parsedOrder)) orderArr = parsedOrder;
+						} catch (_e) {}
+
+						const orderedEnabled = orderArr.filter((id) => enabledSet.has(id));
+						const orderedSet = new Set(orderedEnabled);
+						const missing = rawEnabledArr.filter((id) => !orderedSet.has(id));
+						const enabled = orderedEnabled.concat(missing);
+						if (enabled.length === 0) return null;
+
+						let dataLang = localStorage.getItem('dataLanguage') || 'default';
+						if (dataLang === 'custom') {
+							try {
+								const contentLanguagePrefs = JSON.parse(
+									localStorage.getItem('contentLanguages') || '[]',
+								);
+								const valid = Array.isArray(contentLanguagePrefs)
+									? contentLanguagePrefs.filter(
+											(l) => l !== 'default' && l !== 'source' && l !== 'custom',
+										)
+									: [];
+								dataLang = valid.length > 0 ? valid.join(',') : 'default';
+							} catch (_e) {
+								dataLang = 'default';
 							}
-						} else if (prefs.experimental !== undefined) {
-							delete prefs.experimental;
+						}
+
+						return { enabled, dataLang };
+					};
+
+					let changed = !prefs;
+					const localPrefs = readLocalFirstRenderPrefs();
+					if (!prefs) {
+						if (!localPrefs) {
+							reloadIfNeeded();
+							return;
+						}
+						prefs = localPrefs;
+					} else if (localPrefs) {
+						if (JSON.stringify(prefs.enabled) !== JSON.stringify(localPrefs.enabled)) {
+							prefs.enabled = localPrefs.enabled;
 							changed = true;
 						}
+						if (prefs.dataLang !== localPrefs.dataLang) {
+							prefs.dataLang = localPrefs.dataLang;
+							changed = true;
+						}
+					}
 
-						if (changed) {
-							prefs.display = display;
-							const tryWrite = (payload) => {
-								const value = encodeURIComponent(JSON.stringify(payload));
-								document.cookie = `kn_prefs=${value}; path=/; max-age=31536000; samesite=lax${secure}`;
-								// Browsers silently drop oversized writes (~4096 byte cap).
-								// Verify before signalling success so we don't reload into the
-								// same stale SSR state.
-								return cookieValue('kn_prefs') === value;
-							};
-							let written = tryWrite(prefs);
-							if (!written && prefs.contentFilter) {
-								// Same trim-and-retry as syncKnPrefsCookie: dropping the SSR
-								// content-filter prepaint is acceptable; keeping the enabled
-								// list and dataLang in sync matters more for the first paint.
-								const trimmed = Object.assign({}, prefs);
-								delete trimmed.contentFilter;
-								written = tryWrite(trimmed);
+					const display =
+						prefs.display && typeof prefs.display === 'object' && !Array.isArray(prefs.display)
+							? prefs.display
+							: {};
+					const readContentFilter = (existingContentFilter) => {
+						try {
+							const raw = localStorage.getItem('kite-content-filter');
+							if (!raw) return null;
+							const parsed = JSON.parse(raw);
+							if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+								return null;
 							}
-							if (written) {
-								shouldReload = true;
+							// Inline preload runs without the 38KB preset JSON, so omit
+							// presetKeywords — customKeywords falls back to whatever the
+							// client persisted to localStorage (or carry over from the
+							// existing cookie) until the next saveSettings() rewrites it.
+							const carryoverCustom =
+								!parsed.customKeywords && existingContentFilter?.customKeywords
+									? { ...parsed, customKeywords: existingContentFilter.customKeywords }
+									: parsed;
+							return window.__knFilterCompact.compactContentFilter(carryoverCustom, {
+								presetLanguage: localStorage.getItem('dataLanguage') || prefs.dataLang || 'default',
+							});
+						} catch (_e) {
+							return null;
+						}
+					};
+					const setDisplay = (key, value) => {
+						if (value === undefined || display[key] === value) return;
+						display[key] = value;
+						changed = true;
+					};
+
+					const fontSize = localStorage.getItem('fontSize');
+					if (['xs', 'small', 'normal', 'large', 'xl'].includes(fontSize)) {
+						setDisplay('fontSize', fontSize);
+					}
+					const rawStoryCount = localStorage.getItem('storyCount');
+					if (rawStoryCount !== null) {
+						const storyCount = Number(rawStoryCount);
+						if (Number.isInteger(storyCount)) {
+							setDisplay('storyCount', Math.max(3, Math.min(12, storyCount)));
+						}
+					}
+					const layoutWidth = localStorage.getItem('layoutWidth');
+					if (['normal', 'wide', 'full'].includes(layoutWidth)) {
+						setDisplay('layoutWidth', layoutWidth);
+					}
+					const categoryHeaderPosition = localStorage.getItem('categoryHeaderPosition');
+					if (['top', 'bottom'].includes(categoryHeaderPosition)) {
+						setDisplay('categoryHeaderPosition', categoryHeaderPosition);
+					}
+					const rawIntroShown = localStorage.getItem('introShown');
+					if (rawIntroShown !== null) {
+						setDisplay('introShown', rawIntroShown === 'true');
+					}
+					const singlePageMode = localStorage.getItem('singlePageMode');
+					if (['disabled', 'sequential', 'mixed', 'random'].includes(singlePageMode)) {
+						setDisplay('singlePageMode', singlePageMode);
+					}
+
+					const contentFilter = readContentFilter(prefs.contentFilter);
+					if (contentFilter) {
+						if (JSON.stringify(prefs.contentFilter || null) !== JSON.stringify(contentFilter)) {
+							prefs.contentFilter = contentFilter;
+							changed = true;
+						}
+					} else if (prefs.contentFilter !== undefined) {
+						delete prefs.contentFilter;
+						changed = true;
+					}
+
+					// Mirror experimental flags whose value affects the SSR shell.
+					let experimental = null;
+					try {
+						const rawExperimental = localStorage.getItem('kite-experimental-features');
+						if (rawExperimental) {
+							const parsedExperimental = JSON.parse(rawExperimental);
+							if (parsedExperimental && typeof parsedExperimental === 'object') {
+								const exp = {};
+								if (typeof parsedExperimental.showChaosIndex === 'boolean') {
+									exp.showChaosIndex = parsedExperimental.showChaosIndex;
+								}
+								if (Object.keys(exp).length > 0) experimental = exp;
 							}
 						}
-
-						reloadIfNeeded();
 					} catch (_e) {
-						// Storage blocked / parse error — fall through to default SSR.
+						experimental = null;
 					}
-				})();
-		</script>
+					if (experimental) {
+						if (JSON.stringify(prefs.experimental || null) !== JSON.stringify(experimental)) {
+							prefs.experimental = experimental;
+							changed = true;
+						}
+					} else if (prefs.experimental !== undefined) {
+						delete prefs.experimental;
+						changed = true;
+					}
 
+					if (changed) {
+						prefs.display = display;
+						const tryWrite = (payload) => {
+							const value = encodeURIComponent(JSON.stringify(payload));
+							document.cookie = `kn_prefs=${value}; path=/; max-age=31536000; samesite=lax${secure}`;
+							// Browsers silently drop oversized writes (~4096 byte cap).
+							// Verify before signalling success so we don't reload into the
+							// same stale SSR state.
+							return cookieValue('kn_prefs') === value;
+						};
+						let written = tryWrite(prefs);
+						if (!written && prefs.contentFilter) {
+							// Same trim-and-retry as syncKnPrefsCookie: dropping the SSR
+							// content-filter prepaint is acceptable; keeping the enabled
+							// list and dataLang in sync matters more for the first paint.
+							const trimmed = Object.assign({}, prefs);
+							delete trimmed.contentFilter;
+							written = tryWrite(trimmed);
+						}
+						if (written) {
+							shouldReload = true;
+						}
+					}
+
+					reloadIfNeeded();
+				} catch (_e) {
+					// Storage blocked / parse error — fall through to default SSR.
+				}
+			})();
+		</script>
 	</head>
 	<body
 		data-overlayscrollbars-initialize

@@ -9,10 +9,14 @@ import {
 	type StoryOpenMode,
 	settings,
 } from '$lib/data/settings.svelte.js';
+import { experimental } from '$lib/stores/experimental.svelte.js';
 import { preferredSources } from '$lib/stores/preferredSources.svelte.js';
 import SectionsList from './snippets/SectionsList.svelte';
 import StoryCountSlider from './snippets/StoryCountSlider.svelte';
-import { IconX } from '@tabler/icons-svelte';
+import SettingRow from './ui/SettingRow.svelte';
+import SettingsSection from './ui/SettingsSection.svelte';
+import Toggle from './ui/Toggle.svelte';
+import { IconCheck, IconNews, IconPin, IconX } from '@tabler/icons-svelte';
 
 // Story expand mode options for display
 const storyExpandModeOptions = $derived([
@@ -118,132 +122,134 @@ function handleRemoveSource(domain: string) {
 }
 </script>
 
-<div class="space-y-8">
-	<!-- Story Display Section -->
-	<div class="space-y-4">
-		<h3 class="text-base font-bold text-primary">
-			{s('settings.subsections.storyDisplay') || 'Story Display'}
-		</h3>
-		<div class="space-y-4 ps-2">
-			<!-- Story Count Setting -->
-			<StoryCountSlider />
+<SettingsSection title={s('settings.subsections.storyDisplay') || 'Story Display'} icon={IconNews}>
+	<SettingRow
+		label={s('settings.storyCount.label') || 'Stories per category'}
+		for="story-count-range"
+		wide
+	>
+		<StoryCountSlider hideLabel />
+	</SettingRow>
 
-			<!-- Story Open Mode Setting -->
-			<div class="flex flex-col space-y-2">
-				<Select
-					bind:value={currentStoryOpenMode}
-					options={storyOpenModeOptions}
-					label={s('settings.storyOpenMode.label') || 'Story Open Mode'}
-					onChange={handleStoryOpenModeChange}
-				/>
-				<p class="mt-1 text-xs text-primary-600">
-					{s('settings.storyOpenMode.description') ||
-						'Choose whether to allow multiple stories open at once or only one'}
-				</p>
-			</div>
+	<SettingRow
+		label={s('settings.storyOpenMode.label') || 'Story Open Mode'}
+		description={s('settings.storyOpenMode.description') ||
+			'Choose whether to allow multiple stories open at once or only one'}
+		wide
+	>
+		<Select
+			bind:value={currentStoryOpenMode}
+			options={storyOpenModeOptions}
+			label={s('settings.storyOpenMode.label') || 'Story Open Mode'}
+			hideLabel
+			className="w-full @2xl:w-64"
+			onChange={handleStoryOpenModeChange}
+		/>
+	</SettingRow>
 
-			<!-- Story Expand Mode Setting -->
-			<div class="flex flex-col space-y-2">
-				<Select
-					bind:value={currentStoryExpandMode}
-					options={storyExpandModeOptions}
-					label={s('settings.storyExpandMode.label') || 'Story Expand Mode'}
-					onChange={handleStoryExpandModeChange}
-				/>
-				<p class="mt-1 text-xs text-primary-600">
-					{s('settings.storyExpandMode.description') || 'Choose how stories expand in a category'}
-				</p>
-			</div>
+	<SettingRow
+		label={s('settings.storyExpandMode.label') || 'Story Expand Mode'}
+		description={s('settings.storyExpandMode.description') ||
+			'Choose how stories expand in a category'}
+		wide
+	>
+		<Select
+			bind:value={currentStoryExpandMode}
+			options={storyExpandModeOptions}
+			label={s('settings.storyExpandMode.label') || 'Story Expand Mode'}
+			hideLabel
+			className="w-full @2xl:w-64"
+			onChange={handleStoryExpandModeChange}
+		/>
+	</SettingRow>
 
-			<!-- Maps Provider Setting -->
-			<div class="flex flex-col space-y-2">
-				<Select
-					bind:value={currentMapsProvider}
-					options={mapsProviderOptions}
-					label={s('settings.mapsProvider.label') || 'Maps Provider'}
-					onChange={handleMapsProviderChange}
-				/>
-				<p class="mt-1 text-xs text-primary-600">
-					{s('settings.mapsProvider.description') ||
-						'Choose which maps service to use for location links'}
-				</p>
-			</div>
+	<SettingRow
+		label={s('settings.mapsProvider.label') || 'Maps Provider'}
+		description={s('settings.mapsProvider.description') ||
+			'Choose which maps service to use for location links'}
+		wide
+	>
+		<Select
+			bind:value={currentMapsProvider}
+			options={mapsProviderOptions}
+			label={s('settings.mapsProvider.label') || 'Maps Provider'}
+			hideLabel
+			className="w-full @2xl:w-64"
+			onChange={handleMapsProviderChange}
+		/>
+	</SettingRow>
+
+	<SettingRow
+		label={s('settings.experimental.chaosIndex.label') || 'Show World Tension Index'}
+		description={s('settings.experimental.chaosIndex.description') ||
+			"Show a daily 0–100 score of global tension, based on today's World news."}
+		for="show-chaos-index"
+	>
+		<Toggle
+			id="show-chaos-index"
+			checked={experimental.showChaosIndex}
+			onChange={() => experimental.toggleFeature('showChaosIndex')}
+		/>
+	</SettingRow>
+</SettingsSection>
+
+<!-- Article Sections - using shared component -->
+<SectionsList />
+
+{#snippet clearSources()}
+	{#if preferredSources.list.length > 0}
+		{#if showSourcesClearConfirmation}
+			<span class="flex flex-none items-center gap-2 text-sm text-green-600 dark:text-green-400">
+				<IconCheck size={16} aria-hidden="true" />
+				{s('settings.preferredSources.cleared') || 'Cleared!'}
+			</span>
+		{:else}
+			<button
+				onclick={handleClearSources}
+				class="flex-none rounded text-sm text-accent-links focus-visible-ring"
+			>
+				{s('settings.preferredSources.clearAll') || 'Clear all pinned sources'}
+			</button>
+		{/if}
+	{/if}
+{/snippet}
+
+<SettingsSection
+	title={s('settings.preferredSources.title') || 'Pinned Sources'}
+	icon={IconPin}
+	description={s('settings.preferredSources.description') ||
+		"Pinned sources appear first in each story's source list. Click the pin icon on any source to add it here."}
+	actions={clearSources}
+>
+	{#if preferredSources.list.length === 0}
+		<div
+			class="mt-3 rounded-xl border border-dashed border-primary-200 px-4 py-8 text-center text-sm text-primary-600"
+		>
+			{s('settings.preferredSources.empty') ||
+				'No pinned sources yet. Open a story, click on a source, and use the pin icon to add it here.'}
 		</div>
-	</div>
-
-	<!-- Article Sections - using shared component -->
-	<SectionsList />
-
-	<!-- Pinned Sources Section -->
-	<div class="space-y-4">
-		<h3 class="text-base font-bold text-primary">
-			{s('settings.preferredSources.title') || 'Pinned Sources'}
-		</h3>
-		<div class="ps-2">
-			<p class="text-xs text-primary-600 mb-3">
-				{s('settings.preferredSources.description') ||
-					"Pinned sources appear first in each story's source list. Click the pin icon on any source to add it here."}
-			</p>
-
-			{#if preferredSources.list.length === 0}
+	{:else}
+		<div>
+			{#each preferredSources.list as domain}
 				<div
-					class="text-sm text-primary-600 py-8 text-center border-2 border-dashed border-primary-100 rounded-lg"
+					class="flex items-center justify-between gap-4 border-b border-primary-100 py-3 last:border-b-0"
 				>
-					{s('settings.preferredSources.empty') ||
-						'No pinned sources yet. Open a story, click on a source, and use the pin icon to add it here.'}
-				</div>
-			{:else}
-				<div class="space-y-2">
-					{#each preferredSources.list as domain}
-						<div
-							class="flex items-center justify-between rounded-lg border border-primary-100 bg-white p-3 transition-colors hover:bg-primary-50 dark:bg-graphite-850"
-						>
-							<div class="flex items-center space-x-3">
-								<FaviconImage {domain} alt="{domain} favicon" class="h-5 w-5 rounded-sm" />
-								<span class="text-sm font-medium text-primary-700">
-									{domain}
-								</span>
-							</div>
-							<button
-								onclick={() => handleRemoveSource(domain)}
-								class="text-primary-400 hover:text-red-500 focus-visible-ring rounded p-1"
-								aria-label={s('settings.preferredSources.remove') ||
-									`Remove ${domain} from pinned sources`}
-							>
-								<IconX class="h-4 w-4" />
-							</button>
-						</div>
-					{/each}
-				</div>
-
-				<div class="text-center mt-4">
-					{#if showSourcesClearConfirmation}
-						<span
-							class="text-sm text-green-600 dark:text-green-400 flex items-center justify-center gap-2"
-						>
-							<svg
-								width="16"
-								height="16"
-								viewBox="0 0 16 16"
-								fill="currentColor"
-								class="inline-block"
-							>
-								<path
-									d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"
-								/>
-							</svg>
-							{s('settings.preferredSources.cleared') || 'Cleared!'}
+					<div class="flex min-w-0 items-center gap-3">
+						<FaviconImage {domain} alt="{domain} favicon" class="h-5 w-5 flex-none rounded-sm" />
+						<span class="truncate text-sm font-bold text-primary">
+							{domain}
 						</span>
-					{:else}
-						<button
-							onclick={handleClearSources}
-							class="text-sm text-accent-links focus-visible-ring rounded"
-						>
-							{s('settings.preferredSources.clearAll') || 'Clear all pinned sources'}
-						</button>
-					{/if}
+					</div>
+					<button
+						onclick={() => handleRemoveSource(domain)}
+						class="flex-none rounded-full p-1.5 text-primary-600 transition-colors hover:bg-primary-50 hover:text-red-600 focus-visible-ring"
+						aria-label={s('settings.preferredSources.remove') ||
+							`Remove ${domain} from pinned sources`}
+					>
+						<IconX class="h-4 w-4" />
+					</button>
 				</div>
-			{/if}
+			{/each}
 		</div>
-	</div>
-</div>
+	{/if}
+</SettingsSection>

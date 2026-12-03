@@ -45,7 +45,7 @@ let {
 }: Props = $props();
 
 // Get session from context for maps provider detection
-const session = getContext<Session | null>('session');
+const session = getContext<ClientSession | null>('session');
 
 // Handle location click
 function handleLocationClick() {

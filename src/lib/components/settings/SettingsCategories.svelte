@@ -1,21 +1,21 @@
 <script lang="ts">
 import { s } from '$lib/client/localization.svelte';
 import Select from '$lib/components/Select.svelte';
-import { syncKnPrefsCookie } from '$lib/data/knPrefsCookie';
-import {
-	type CategoryHeaderPosition,
-	categorySettings,
-	displaySettings,
-	type SinglePageMode,
-	settings,
-} from '$lib/data/settings.svelte.js';
+import { categorySettings } from '$lib/data/settings.svelte.js';
 import type { CategoryMetadata } from '$lib/services/categoryMetadataService';
 import { categoryMetadataStore } from '$lib/stores/categoryMetadata.svelte';
-import { experimental } from '$lib/stores/experimental.svelte.js';
 import type { Category } from '$lib/types';
 import { getCategoryDisplayName } from '$lib/utils/category';
 import ContributeCategoryModal from './ContributeCategoryModal.svelte';
-import { IconCheck, IconSearch, IconWorld } from '@tabler/icons-svelte';
+import SettingsSection from './ui/SettingsSection.svelte';
+import {
+	IconCategory,
+	IconCheck,
+	IconCircleCheck,
+	IconSearch,
+	IconWorld,
+	IconX,
+} from '@tabler/icons-svelte';
 import { untrack } from 'svelte';
 import { dndzone, TRIGGERS } from 'svelte-dnd-action';
 import { flip } from 'svelte/animate';
@@ -86,66 +86,6 @@ const availableLetters = $derived.by(() => {
 
 // All possible letters for the quick-jump bar
 const allLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-
-// Single page mode
-let currentSinglePageMode = $state<string>(categorySettings.singlePageMode);
-
-// Category header position (mobile only)
-let currentCategoryHeaderPosition = $state(displaySettings.categoryHeaderPosition as string);
-
-// Sync category header position with store
-$effect(() => {
-	currentCategoryHeaderPosition = displaySettings.categoryHeaderPosition as string;
-});
-
-function handleCategoryHeaderPositionChange(position: string) {
-	displaySettings.categoryHeaderPosition = position as CategoryHeaderPosition;
-	settings.categoryHeaderPosition.save();
-	syncKnPrefsCookie();
-	currentCategoryHeaderPosition = position;
-}
-
-// Toggle handler for horizontal swiping
-function toggleDisableCategorySwipe() {
-	experimental.toggleFeature('disableCategorySwipe');
-}
-
-// Single page mode options
-const singlePageModeOptions = $derived([
-	{
-		value: 'disabled',
-		label: s('settings.categories.singlePageMode.disabled') || 'Tabs (default)',
-		tooltip:
-			s('settings.categories.singlePageMode.disabledTooltip') ||
-			'Display stories in separate tabs for each category. Click tabs to switch between categories.',
-	},
-	{
-		value: 'sequential',
-		label: s('settings.categories.singlePageMode.sequential') || 'Single page - Sequential',
-		tooltip:
-			s('settings.categories.singlePageMode.sequentialTooltip') ||
-			'Display all stories in one scrollable page. Stories are grouped by category - all stories from the first category, then all from the second, and so on.',
-	},
-	{
-		value: 'mixed',
-		label: s('settings.categories.singlePageMode.mixed') || 'Single page - Mixed',
-		tooltip:
-			s('settings.categories.singlePageMode.mixedTooltip') ||
-			'Display all stories in one scrollable page. Stories are interleaved - first story from each category, then second story from each, and so on. Categories with fewer stories are skipped when exhausted.',
-	},
-	{
-		value: 'random',
-		label: s('settings.categories.singlePageMode.random') || 'Single page - Random',
-		tooltip:
-			s('settings.categories.singlePageMode.randomTooltip') ||
-			'Display all stories in one scrollable page in random order. Get a serendipitous mix of topics and perspectives.',
-	},
-]);
-
-// Sync single page mode with store
-$effect(() => {
-	currentSinglePageMode = categorySettings.singlePageMode;
-});
 
 // Filter options for the Select component
 const filterOptions = $derived([
@@ -448,352 +388,251 @@ function handleDisabledClick(categoryId: string) {
 	// Move from disabled to enabled
 	categorySettings.enableCategory(categoryId);
 }
-
-// Single page mode change handler
-function handleSinglePageModeChange(mode: string) {
-	categorySettings.singlePageMode = mode as SinglePageMode;
-	currentSinglePageMode = mode;
-}
 </script>
 
-<div class="space-y-4">
-	<div class="mb-4">
-		<p class="text-sm text-primary-600">
-			{s('settings.categories.instructions') ||
-				'Drag to reorder categories or click to enable/disable them.'}
-		</p>
-	</div>
-
-	<!-- Single Page Mode Setting -->
-	<div class="mb-6">
-		<Select
-			bind:value={currentSinglePageMode}
-			options={singlePageModeOptions}
-			label={s('settings.categories.singlePageMode.label') || 'Display Mode'}
-			onChange={handleSinglePageModeChange}
-		/>
-		<p class="mt-2 text-xs text-primary-600">
-			{s('settings.categories.singlePageMode.description') ||
-				'Choose how to display stories: in tabs (default), or all in a single page with different ordering options.'}
-		</p>
-	</div>
-
-	<!-- Navigation Settings (mobile) -->
-	<div class="mb-6 space-y-4">
-		<!-- Mobile-only category header position setting -->
-		<div class="flex flex-col space-y-2 md:hidden">
-			<Select
-				bind:value={currentCategoryHeaderPosition}
-				options={[
-					{
-						value: 'bottom',
-						label: s('settings.categoryHeaderPosition.bottom') || 'Bottom',
-					},
-					{
-						value: 'top',
-						label: s('settings.categoryHeaderPosition.top') || 'Top',
-					},
-				]}
-				label={s('settings.categoryHeaderPosition.label') || 'Category Header Position'}
-				onChange={handleCategoryHeaderPositionChange}
-			/>
-			<p class="mt-1 text-xs text-primary-600">
-				{s('settings.categoryHeaderPosition.description') ||
-					'Choose where category tabs appear on mobile devices'}
-			</p>
-		</div>
-
-		<!-- Disable Category Swipe -->
-		<div
-			class="flex items-center justify-between rounded-lg border border-primary-100 bg-white p-3 dark:bg-graphite-800/50 md:hidden"
-		>
-			<div class="flex-1 pe-4">
-				<label
-					for="disable-category-swipe"
-					id="label-disable-swipe"
-					class="text-sm font-medium text-primary-700"
-				>
-					{s('settings.experimental.disableCategorySwipe.label') ||
-						'Disable horizontal category swiping'}
-				</label>
-				<p class="text-xs text-primary-600 mt-0.5">
-					{s('settings.experimental.disableCategorySwipe.description') ||
-						'When enabled, horizontal swiping to change categories on mobile devices will be disabled.'}
-				</p>
-			</div>
-			<button
-				id="disable-category-swipe"
-				onclick={toggleDisableCategorySwipe}
-				type="button"
-				class="focus-visible-ring relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition {experimental.disableCategorySwipe
-					? 'bg-gradient-to-r from-[#7A6AF4] to-[#6C5EDC]'
-					: 'border border-chrome-500 bg-transparent'}"
-				role="switch"
-				aria-checked={experimental.disableCategorySwipe}
-				aria-labelledby="label-disable-swipe"
-			>
-				<span
-					class="inline-block h-4 w-4 transform rounded-full bg-white transition"
-					class:ltr:translate-x-6={experimental.disableCategorySwipe}
-					class:rtl:-translate-x-6={experimental.disableCategorySwipe}
-					class:ltr:translate-x-1={!experimental.disableCategorySwipe}
-					class:rtl:-translate-x-1={!experimental.disableCategorySwipe}
-				></span>
-			</button>
-		</div>
-	</div>
-
-	<div>
-		<h4 class="mb-2 text-sm font-medium text-primary-700">
-			{s('settings.categories.enabled') || 'Enabled Categories'}
-		</h4>
-		<div
-			class="min-h-[40px] rounded-lg p-3 flex flex-wrap gap-2 border-2 border-dashed"
-			class:border-primary-200={!isDragging}
-			class:border-transparent={isDragging}
-			use:dndzone={{
-				items: enabledItems,
-				flipDurationMs,
-				type: 'category',
-				dropTargetStyle: {
-					outline: 'rgba(59, 130, 246, 0.5) solid 2px',
-					outlineOffset: '-2px',
-					borderRadius: '0.5rem',
-				},
-				morphDisabled: true,
-				dragDisabled: enabledItems.length === 1,
-			}}
-			onconsider={handleEnabledConsider}
-			onfinalize={handleEnabledFinalize}
-		>
-			{#each enabledItems as category, index (`enabled-${category.id}-${index}`)}
-				{@const isCore = isCoreCategory(category.id)}
-				<div
-					animate:flip={{ duration: flipDurationMs }}
-					class="group inline-flex items-center gap-1.5 rounded-md bg-purple-100 px-3 py-2 text-sm font-medium text-accent-links dark:bg-purple-800 focus-visible-ring
-						{draggedItemId === category.id ? 'opacity-50' : ''}
-						{enabledItems.length === 1
-						? 'cursor-not-allowed opacity-75'
-						: 'cursor-grab active:cursor-grabbing hover:bg-purple-200 dark:hover:bg-purple-700'}
-						transition-colors"
-					title={enabledItems.length === 1
-						? s('settings.categories.lastCategory') || 'Cannot disable the last category'
-						: s('settings.categories.disable') || 'Click to disable, drag to reorder'}
-					role="button"
-					tabindex={enabledItems.length === 1 ? -1 : 0}
-					aria-disabled={enabledItems.length === 1}
-					aria-label={enabledItems.length === 1
-						? `${getDisplayName(category)} - last category, cannot disable`
-						: `${getDisplayName(category)} - click to disable or drag to reorder`}
-					onclick={(e) => {
-						e.stopPropagation();
+<SettingsSection
+	title={s('settings.categories.enabled') || 'Enabled Categories'}
+	icon={IconCircleCheck}
+	description={s('settings.categories.instructions') ||
+		'Drag to reorder categories or click to enable/disable them.'}
+>
+	<div
+		class="mt-3 flex min-h-[40px] flex-wrap gap-2 rounded-xl border-2 border-dashed p-3"
+		class:border-primary-200={!isDragging}
+		class:border-transparent={isDragging}
+		use:dndzone={{
+			items: enabledItems,
+			flipDurationMs,
+			type: 'category',
+			dropTargetStyle: {
+				outline: 'rgba(59, 130, 246, 0.5) solid 2px',
+				outlineOffset: '-2px',
+				borderRadius: '0.5rem',
+			},
+			morphDisabled: true,
+			dragDisabled: enabledItems.length === 1,
+		}}
+		onconsider={handleEnabledConsider}
+		onfinalize={handleEnabledFinalize}
+	>
+		{#each enabledItems as category, index (`enabled-${category.id}-${index}`)}
+			{@const isCore = isCoreCategory(category.id)}
+			<div
+				animate:flip={{ duration: flipDurationMs }}
+				class="group inline-flex items-center gap-1.5 rounded-lg border border-purple-600/40 bg-purple-600/10 px-3 py-1.5 text-sm font-medium text-accent-links transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring
+					{draggedItemId === category.id ? 'opacity-50' : ''}
+					{enabledItems.length === 1
+					? 'cursor-not-allowed opacity-75'
+					: 'cursor-grab hover:bg-purple-600/20 active:cursor-grabbing'}"
+				title={enabledItems.length === 1
+					? s('settings.categories.lastCategory') || 'Cannot disable the last category'
+					: s('settings.categories.disable') || 'Click to disable, drag to reorder'}
+				role="button"
+				tabindex={enabledItems.length === 1 ? -1 : 0}
+				aria-disabled={enabledItems.length === 1}
+				aria-label={enabledItems.length === 1
+					? `${getDisplayName(category)} - last category, cannot disable`
+					: `${getDisplayName(category)} - click to disable or drag to reorder`}
+				onclick={(e) => {
+					e.stopPropagation();
+					e.preventDefault();
+					if (enabledItems.length > 1) {
+						handleEnabledClick(category.id);
+					}
+				}}
+				onkeydown={(e) => {
+					if (e.key === 'Enter' || e.key === ' ') {
 						e.preventDefault();
+						e.stopPropagation();
 						if (enabledItems.length > 1) {
 							handleEnabledClick(category.id);
 						}
-					}}
-					onkeydown={(e) => {
-						if (e.key === 'Enter' || e.key === ' ') {
-							e.preventDefault();
-							e.stopPropagation();
-							if (enabledItems.length > 1) {
-								handleEnabledClick(category.id);
-							}
-						}
-					}}
-					onmousedown={(e) => {
-						if (enabledItems.length === 1) {
-							e.stopPropagation();
-						}
-					}}
-				>
-					<span class="select-none">
-						{getDisplayName(category)}
-					</span>
-				</div>
-			{/each}
-			{#if enabledItems.length === 0}
-				<div class="text-sm text-primary-600">
-					{s('settings.categories.noEnabled') || 'No enabled categories'}
-				</div>
-			{/if}
-		</div>
+					}
+				}}
+				onmousedown={(e) => {
+					if (enabledItems.length === 1) {
+						e.stopPropagation();
+					}
+				}}
+			>
+				<span class="select-none">
+					{getDisplayName(category)}
+				</span>
+			</div>
+		{/each}
+		{#if enabledItems.length === 0}
+			<div class="text-sm text-primary-600">
+				{s('settings.categories.noEnabled') || 'No enabled categories'}
+			</div>
+		{/if}
 	</div>
+</SettingsSection>
 
-	<div>
-		<div class="mb-3 space-y-3">
-			<div class="flex items-center justify-between">
-				<h4 class="text-sm font-medium text-primary-700">
-					{s('settings.categories.disabled') || 'Available Categories'}
-				</h4>
-				<div class="w-48">
-					<Select
-						bind:value={categoryFilter}
-						options={filterOptionsWithCounts}
-						label={s('settings.categories.filterByType') || 'Filter'}
-						placeholder={s('settings.categories.filterPlaceholder') || 'All'}
-						className="text-xs"
-						height="h-8"
-						onChange={(value: string) => {
-							categoryFilter = value;
-						}}
-					/>
-				</div>
-			</div>
-			<!-- Search input -->
-			<div class="relative">
-				<IconSearch size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-primary-400" />
-				<input
-					type="text"
-					bind:value={searchQuery}
-					placeholder={s('settings.categories.searchPlaceholder') || 'Search categories...'}
-					class="w-full pl-9 pr-8 py-2 text-sm rounded-lg border border-primary-200 bg-white dark:bg-graphite-700 text-primary placeholder-primary-400 focus-visible-ring"
-				/>
-				{#if searchQuery}
-					<button
-						type="button"
-						onclick={() => (searchQuery = '')}
-						class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-primary-400 hover:text-primary-600 rounded focus-visible-ring"
-						aria-label={s('ui.clear') || 'Clear search'}
-					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							class="h-4 w-4"
-							fill="none"
-							viewBox="0 0 24 24"
-							stroke="currentColor"
-						>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								stroke-width="2"
-								d="M6 18L18 6M6 6l12 12"
-							/>
-						</svg>
-					</button>
-				{/if}
-			</div>
+<SettingsSection
+	title={s('settings.categories.disabled') || 'Available Categories'}
+	icon={IconCategory}
+>
+	{#snippet actions()}
+		<div class="w-48 flex-none">
+			<Select
+				bind:value={categoryFilter}
+				options={filterOptionsWithCounts}
+				label={s('settings.categories.filterByType') || 'Filter'}
+				hideLabel
+				placeholder={s('settings.categories.filterPlaceholder') || 'All'}
+				className="text-xs"
+				height="h-8"
+				onChange={(value: string) => {
+					categoryFilter = value;
+				}}
+			/>
+		</div>
+	{/snippet}
 
-			<!-- Quick-jump letter bar -->
-			<div class="flex flex-wrap gap-0.5 justify-center">
+	<div class="mt-3 mb-3 space-y-3">
+		<!-- Search input -->
+		<div class="relative">
+			<IconSearch
+				size={16}
+				class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-primary-600"
+				aria-hidden="true"
+			/>
+			<input
+				type="text"
+				bind:value={searchQuery}
+				placeholder={s('settings.categories.searchPlaceholder') || 'Search categories...'}
+				class="h-10 w-full rounded-lg border border-primary-400 bg-input-bg ps-9 pe-9 text-sm text-primary placeholder-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+			/>
+			{#if searchQuery}
 				<button
 					type="button"
-					onclick={() => (letterFilter = null)}
-					class="px-1.5 py-0.5 text-xs font-medium rounded transition-colors focus-visible-ring
-            {letterFilter === null
-						? 'bg-purple-100 text-accent-links dark:bg-purple-800'
-						: 'text-primary-600 hover:text-primary-700 hover:bg-primary-50'}"
-					aria-pressed={letterFilter === null}
+					onclick={() => (searchQuery = '')}
+					class="absolute end-2 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-primary-600 hover:bg-primary-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+					aria-label={s('ui.clear') || 'Clear search'}
 				>
-					All
+					<IconX size={16} aria-hidden="true" />
 				</button>
-				{#each allLetters as letter}
-					{@const hasItems = availableLetters.includes(letter)}
-					<button
-						type="button"
-						onclick={() => (letterFilter = letterFilter === letter ? null : letter)}
-						disabled={!hasItems}
-						class="size-6 text-xs font-medium rounded transition-colors focus-visible-ring
-              {letterFilter === letter
-							? 'bg-purple-100 text-accent-links dark:bg-purple-800'
-							: hasItems
-								? 'text-primary-600 hover:text-primary-800 hover:bg-primary-50'
-								: 'text-primary-200 cursor-not-allowed'}"
-						aria-pressed={letterFilter === letter}
-					>
-						{letter}
-					</button>
-				{/each}
-			</div>
+			{/if}
 		</div>
 
-		<!-- Always use dndzone, dynamic min-height to prevent shrinking when filtering -->
-		<div
-			bind:this={disabledContainerRef}
-			class="rounded-lg p-3 flex flex-wrap gap-2 content-start border-2 border-dashed"
-			style="min-height: {containerMinHeight}px"
-			class:border-primary-200={!isDragging}
-			class:border-transparent={isDragging}
-			use:dndzone={{
-				items: disabledItems,
-				flipDurationMs,
-				type: 'category',
-				dropTargetStyle: {
-					outline: 'rgba(156, 163, 175, 0.5) solid 2px',
-					outlineOffset: '-2px',
-					borderRadius: '0.5rem',
-				},
-				morphDisabled: true,
-			}}
-			onconsider={handleDisabledConsider}
-			onfinalize={handleDisabledFinalize}
-		>
-			{#each disabledItems as category, index (`disabled-${category.id}-${index}`)}
-				{@const isCore = isCoreCategory(category.id)}
-				{@const matchesTypeFilter =
-					categoryFilter === 'all' || (categoryFilter === 'core' ? isCore : !isCore)}
-				{@const isFiltered = !matchesTypeFilter || !matchesSearch(category)}
-				{@const isBeingDragged = draggedItemId === category.id}
-				<div
-					animate:flip={{ duration: flipDurationMs }}
-					class="group inline-flex items-center gap-1.5 rounded-md bg-primary-50 px-3 py-2 text-sm font-medium text-primary-700 focus-visible-ring
-						{isBeingDragged
-						? 'opacity-50'
-						: ''} cursor-grab active:cursor-grabbing hover:bg-primary-100 transition-colors"
-					style={isFiltered && !isBeingDragged
-						? 'position: absolute; left: -9999px; opacity: 0; pointer-events: none;'
-						: ''}
-					title={s('settings.categories.enable') || 'Click to enable, drag to reorder'}
-					role="button"
-					tabindex={isFiltered ? -1 : 0}
-					aria-label={`${getDisplayName(category)} - click to enable or drag to reorder`}
-					onclick={(e) => {
-						e.stopPropagation();
-						e.preventDefault();
-						handleDisabledClick(category.id);
-					}}
-					onkeydown={(e) => {
-						if (e.key === 'Enter' || e.key === ' ') {
-							e.preventDefault();
-							e.stopPropagation();
-							handleDisabledClick(category.id);
-						}
-					}}
-					onmousedown={(e) => e.stopPropagation()}
+		<!-- Quick-jump letter bar -->
+		<div class="flex flex-wrap justify-center gap-0.5">
+			<button
+				type="button"
+				onclick={() => (letterFilter = null)}
+				class="cursor-pointer rounded-lg px-1.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring
+					{letterFilter === null
+					? 'bg-primary-700 text-primary-25'
+					: 'text-primary-600 hover:bg-primary-50 hover:text-primary-800'}"
+				aria-pressed={letterFilter === null}
+			>
+				All
+			</button>
+			{#each allLetters as letter}
+				{@const hasItems = availableLetters.includes(letter)}
+				<button
+					type="button"
+					onclick={() => (letterFilter = letterFilter === letter ? null : letter)}
+					disabled={!hasItems}
+					class="size-6 rounded-lg text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring
+						{letterFilter === letter
+						? 'bg-primary-700 text-primary-25'
+						: hasItems
+							? 'cursor-pointer text-primary-600 hover:bg-primary-50 hover:text-primary-800'
+							: 'cursor-not-allowed text-primary-200'}"
+					aria-pressed={letterFilter === letter}
 				>
-					<span class="select-none">
-						{getDisplayName(category)}
-					</span>
-				</div>
+					{letter}
+				</button>
 			{/each}
-			{#if disabledItems.length === 0}
-				<div class="text-sm text-primary-600 pointer-events-none select-none">
-					{s('settings.categories.noDisabled') || 'All categories enabled'}
-				</div>
-			{:else if disabledItems.every((item) => !matchesSearch(item))}
-				<div class="text-sm text-primary-600 pointer-events-none select-none">
-					{#if searchQuery}
-						{s('settings.categories.noSearchResults') || 'No categories match your search'}
-					{:else if letterFilter}
-						{s('settings.categories.noLetterResults') ||
-							`No categories starting with "${letterFilter}"`}
-					{:else}
-						{s('settings.categories.noFiltered') || 'No categories match the current filter'}
-					{/if}
-				</div>
-			{/if}
 		</div>
 	</div>
 
-	<div class="text-center">
+	<!-- Always use dndzone, dynamic min-height to prevent shrinking when filtering -->
+	<div
+		bind:this={disabledContainerRef}
+		class="flex flex-wrap content-start gap-2 rounded-xl border-2 border-dashed p-3"
+		style="min-height: {containerMinHeight}px"
+		class:border-primary-200={!isDragging}
+		class:border-transparent={isDragging}
+		use:dndzone={{
+			items: disabledItems,
+			flipDurationMs,
+			type: 'category',
+			dropTargetStyle: {
+				outline: 'rgba(156, 163, 175, 0.5) solid 2px',
+				outlineOffset: '-2px',
+				borderRadius: '0.5rem',
+			},
+			morphDisabled: true,
+		}}
+		onconsider={handleDisabledConsider}
+		onfinalize={handleDisabledFinalize}
+	>
+		{#each disabledItems as category, index (`disabled-${category.id}-${index}`)}
+			{@const isCore = isCoreCategory(category.id)}
+			{@const matchesTypeFilter =
+				categoryFilter === 'all' || (categoryFilter === 'core' ? isCore : !isCore)}
+			{@const isFiltered = !matchesTypeFilter || !matchesSearch(category)}
+			{@const isBeingDragged = draggedItemId === category.id}
+			<div
+				animate:flip={{ duration: flipDurationMs }}
+				class="group inline-flex cursor-grab items-center gap-1.5 rounded-lg border border-primary-200 bg-input-bg px-3 py-1.5 text-sm font-medium text-primary-800 transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring active:cursor-grabbing
+					{isBeingDragged ? 'opacity-50' : ''}"
+				style={isFiltered && !isBeingDragged
+					? 'position: absolute; left: -9999px; opacity: 0; pointer-events: none;'
+					: ''}
+				title={s('settings.categories.enable') || 'Click to enable, drag to reorder'}
+				role="button"
+				tabindex={isFiltered ? -1 : 0}
+				aria-label={`${getDisplayName(category)} - click to enable or drag to reorder`}
+				onclick={(e) => {
+					e.stopPropagation();
+					e.preventDefault();
+					handleDisabledClick(category.id);
+				}}
+				onkeydown={(e) => {
+					if (e.key === 'Enter' || e.key === ' ') {
+						e.preventDefault();
+						e.stopPropagation();
+						handleDisabledClick(category.id);
+					}
+				}}
+				onmousedown={(e) => e.stopPropagation()}
+			>
+				<span class="select-none">
+					{getDisplayName(category)}
+				</span>
+			</div>
+		{/each}
+		{#if disabledItems.length === 0}
+			<div class="pointer-events-none text-sm text-primary-600 select-none">
+				{s('settings.categories.noDisabled') || 'All categories enabled'}
+			</div>
+		{:else if disabledItems.every((item) => !matchesSearch(item))}
+			<div class="pointer-events-none text-sm text-primary-600 select-none">
+				{#if searchQuery}
+					{s('settings.categories.noSearchResults') || 'No categories match your search'}
+				{:else if letterFilter}
+					{s('settings.categories.noLetterResults') ||
+						`No categories starting with "${letterFilter}"`}
+				{:else}
+					{s('settings.categories.noFiltered') || 'No categories match the current filter'}
+				{/if}
+			</div>
+		{/if}
+	</div>
+
+	<div class="mt-4 flex justify-center">
 		<button
+			type="button"
 			onclick={() => (showContributeModal = true)}
-			class="text-sm text-accent-links focus-visible-ring rounded"
+			class="cursor-pointer rounded-full border border-primary-400 px-4 py-1.5 text-sm text-primary hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
 		>
 			{s('settings.categories.contribute') || '+ Contribute a category'}
 		</button>
 	</div>
-</div>
+</SettingsSection>
 
 <ContributeCategoryModal
 	visible={showContributeModal}

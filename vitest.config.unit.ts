@@ -13,13 +13,11 @@ export default defineConfig({
 		setupFiles: ['./src/tests/setup.ts'],
 		alias: {
 			$lib: path.resolve('./src/lib'),
-			'$app/environment': path.resolve('./src/app.ts'),
 		},
 	},
 	resolve: {
 		alias: {
 			$lib: path.resolve('./src/lib'),
-			'$app/environment': path.resolve('./src/app.ts'),
 		},
 		conditions: ['browser'],
 	},

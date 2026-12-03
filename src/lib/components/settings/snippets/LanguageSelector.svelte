@@ -7,15 +7,18 @@ import Tooltip from '$lib/components/Tooltip.svelte';
 import { ALL_LANGUAGES } from '$lib/constants/languages.js';
 import { languageSettings, type SupportedLanguage, settings } from '$lib/data/settings.svelte.js';
 import { detectUserLanguage } from '$lib/utils/languageDetection.js';
+import SettingRow from '../ui/SettingRow.svelte';
 import { IconInfoCircle } from '@tabler/icons-svelte';
 
 // Props
 interface Props {
 	showTooltip?: boolean;
 	showLoadingSpinner?: boolean;
+	/** Settings: render as one SettingRow, the tooltip text as its description. Onboarding keeps the stacked label. */
+	settingRow?: boolean;
 }
 
-let { showTooltip = false, showLoadingSpinner = false }: Props = $props();
+let { showTooltip = false, showLoadingSpinner = false, settingRow = false }: Props = $props();
 
 // UI language: always show every language with a locale, including on-demand ones.
 // Gating only makes sense for content translation (DataLanguageSelector), not for
@@ -79,39 +82,70 @@ async function handleLanguageChange(newLanguage: string) {
 }
 </script>
 
-<div class="space-y-2">
-	{#if showTooltip}
-		<div class="flex items-center space-x-1 mb-1">
-			<label for="ui-language-select" class="text-sm font-medium text-primary-700">
-				{s('settings.uiLanguage.label') || 'Interface Language'}
-			</label>
-			<Tooltip
-				text={s('settings.uiLanguage.tooltip', { language: browserLanguageName }) ||
-					`Controls the language of buttons, menus, and interface text. Default sets the UI language to your browser's language (${browserLanguageName}) automatically, but the headings inside a story to the language of that story.`}
-				position="bottom"
-			>
-				<button type="button" class="text-primary-400 hover:text-primary-600">
-					<IconInfoCircle size={14} stroke={1.5} />
-				</button>
-			</Tooltip>
+{#snippet infoTooltip()}
+	<Tooltip
+		text={s('settings.uiLanguage.tooltip', { language: browserLanguageName }) ||
+			`Controls the language of buttons, menus, and interface text. Default sets the UI language to your browser's language (${browserLanguageName}) automatically, but the headings inside a story to the language of that story.`}
+		position="bottom"
+	>
+		<button type="button" class="text-primary-400 hover:text-primary-600">
+			<IconInfoCircle size={14} stroke={1.5} />
+		</button>
+	</Tooltip>
+{/snippet}
+
+{#snippet spinner()}
+	{#if showLoadingSpinner && isLoading}
+		<div class="absolute right-3 top-2.5">
+			<div
+				class="animate-spin h-4 w-4 border-2 border-primary-200 border-t-accent-links rounded-full"
+			></div>
 		</div>
 	{/if}
+{/snippet}
 
-	<div class="relative">
-		<Select
-			id={showTooltip ? 'ui-language-select' : undefined}
-			value={languageSettings.ui as string}
-			options={languageOptions}
-			label={!showTooltip ? s('settings.uiLanguage.label') || 'Interface Language' : undefined}
-			hideLabel={showTooltip}
-			onChange={handleLanguageChange}
-		/>
-		{#if showLoadingSpinner && isLoading}
-			<div class="absolute right-3 top-2.5">
-				<div
-					class="animate-spin h-4 w-4 border-2 border-primary-200 border-t-accent-links rounded-full"
-				></div>
+{#if settingRow}
+	<SettingRow
+		label={s('settings.uiLanguage.label') || 'Interface Language'}
+		description={s('settings.uiLanguage.tooltip', { language: browserLanguageName }) ||
+			`Controls the language of buttons, menus, and interface text. Default sets the UI language to your browser's language (${browserLanguageName}) automatically, but the headings inside a story to the language of that story.`}
+		for="select-button-ui-language-select"
+		wide
+	>
+		<div class="relative w-full @2xl:w-64">
+			<Select
+				id="ui-language-select"
+				value={languageSettings.ui as string}
+				options={languageOptions}
+				label={s('settings.uiLanguage.label') || 'Interface Language'}
+				hideLabel
+				className="w-full"
+				onChange={handleLanguageChange}
+			/>
+			{@render spinner()}
+		</div>
+	</SettingRow>
+{:else}
+	<div class="space-y-2">
+		{#if showTooltip}
+			<div class="flex items-center space-x-1 mb-1">
+				<label for="ui-language-select" class="text-sm font-medium text-primary-700">
+					{s('settings.uiLanguage.label') || 'Interface Language'}
+				</label>
+				{@render infoTooltip()}
 			</div>
 		{/if}
+
+		<div class="relative">
+			<Select
+				id={showTooltip ? 'ui-language-select' : undefined}
+				value={languageSettings.ui as string}
+				options={languageOptions}
+				label={!showTooltip ? s('settings.uiLanguage.label') || 'Interface Language' : undefined}
+				hideLabel={showTooltip}
+				onChange={handleLanguageChange}
+			/>
+			{@render spinner()}
+		</div>
 	</div>
-</div>
+{/if}

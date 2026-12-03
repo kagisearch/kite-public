@@ -1,5 +1,7 @@
 import {
+	formatPrFeedList,
 	parseCoreFeedsPy,
+	parsePrFeedList,
 	serializeCoreFeedsPy,
 	parsePrBody,
 	parseFeedUrls,
@@ -151,6 +153,13 @@ describe('serializeCoreFeedsPy', () => {
 		const result = serializeCoreFeedsPy(feeds);
 
 		expect(result.indexOf('Alpha')).toBeLessThan(result.indexOf('Zebra'));
+	});
+
+	it('escapes quotes and backslashes so a value cannot leave its Python literal', () => {
+		const result = serializeCoreFeedsPy({ 'A"B': ['https://x.example/",__import__("os"),"\\'] });
+		expect(result).toBe(
+			'feeds = {\n    "A\\"B": [\n        "https://x.example/\\",__import__(\\"os\\"),\\"\\\\",\n    ],\n}\n',
+		);
 	});
 
 	it('should round-trip with parseCoreFeedsPy', () => {
@@ -566,5 +575,25 @@ describe('fixFeedsDisplayNames', () => {
 		expect(fixed.Test.category_type).toBe('topic');
 		expect(fixed.Test.source_language).toBe('ja');
 		expect(fixed.Test.feeds).toEqual(['https://a.com/feed', 'https://b.com/feed']);
+	});
+});
+
+describe('PR feed list', () => {
+	it('round-trips URLs, including one with a space and an @mention', () => {
+		const feeds = ['https://a.example/rss', 'https://b.example/feed @some-user #1'];
+		const body = `## Feed Addition\n\n### Added feeds\n${formatPrFeedList(feeds)}\n\n---\n*footer*`;
+		expect(formatPrFeedList(feeds)).toBe(
+			'- `https://a.example/rss`\n- `https://b.example/feed @some-user #1`',
+		);
+		expect(parsePrFeedList(body)).toEqual(feeds);
+	});
+
+	it('still reads plain lines from older PRs', () => {
+		const body = '### Added feeds\n- https://a.example/rss\n- https://b.example/x\n\n---';
+		expect(parsePrFeedList(body)).toEqual(['https://a.example/rss', 'https://b.example/x']);
+	});
+
+	it('returns nothing without the section', () => {
+		expect(parsePrFeedList('no list here')).toEqual([]);
 	});
 });

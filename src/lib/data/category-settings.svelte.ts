@@ -23,6 +23,7 @@ const DEFAULT_ENABLED = [
 	'sports',
 	'gaming',
 	'onthisday',
+	'comingup',
 ];
 
 class CategorySettingsStore {

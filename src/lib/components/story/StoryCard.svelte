@@ -4,17 +4,21 @@ import { page } from '$app/state';
 import { s } from '$lib/client/localization.svelte';
 import { resolveFieldDirection } from '$lib/client/rtl-detection';
 import { createStoryLocalizer } from '$lib/client/storyLocalization.svelte';
-import { readingLevelSettings } from '$lib/data/settings.svelte';
+import { readingLevelSettings, spoilerSettings } from '$lib/data/settings.svelte';
 import { useHoverPreloading } from '$lib/hooks/useImagePreloading.svelte';
 import { useStoryFlashcards } from '$lib/hooks/useStoryFlashcards.svelte';
 import { useStorySimplification } from '$lib/hooks/useStorySimplification.svelte';
 import { useStoryTTS } from '$lib/hooks/useStoryTTS.svelte';
 import { translationState } from '$lib/stores/translationState.svelte';
+import type { StorySpoiler } from '$lib/types';
+import { storyTextLanguage } from '$lib/utils/storyTextLanguage';
 import StoryActions from './StoryActions.svelte';
 import StoryContentSkeleton from './StoryContentSkeleton.svelte';
 import StoryHeader from './StoryHeader.svelte';
 import StorySectionManager from './StorySectionManager.svelte';
+import StorySpoilerGate from './StorySpoilerGate.svelte';
 import StoryTranslationOverlay from './StoryTranslationOverlay.svelte';
+import { untrack } from 'svelte';
 
 // Props
 interface Props {
@@ -84,8 +88,8 @@ $effect(() => {
 	isRevealing = false;
 });
 
-// Determine language code from story
-const storyLanguageCode = $derived(story.sourceLanguage || 'en');
+// The language the story's text is in, for simplification and flashcards
+const storyLanguageCode = $derived(storyTextLanguage(story));
 
 // Get the default reading level for this category
 const categoryDefaultLevel = $derived(
@@ -127,6 +131,28 @@ const displayStory = $derived.by(() => {
 	return { ...base, ...translatedFields };
 });
 
+// A story that spoils a show, film, book or game (KNEWS-570): its title is a
+// spoiler-free headline, and the real one and the story stay hidden until the
+// reader asks. Read off displayStory so a translated label replaces the source one.
+// Until then the header stays as if collapsed: its tools (listen, flashcards,
+// simplify), corrections and assistant input all carry the story's content.
+// Readers who turned "Hide spoilers" off see every story as written.
+let spoilerRevealed = $state(false);
+const spoiler = $derived.by(() => {
+	const value = displayStory.spoiler;
+	return value?.spoils && value?.title ? (value as StorySpoiler) : null;
+});
+const showingSpoiler = $derived(!!spoiler && (spoilerRevealed || spoilerSettings.show));
+const hidingSpoiler = $derived(!!spoiler && !showingSpoiler);
+// Hiding a spoiler again (Hide again, or turning Hide spoilers back on) also stops reading it
+// aloud: the stop button goes away with the rest of the story's tools.
+$effect(() => {
+	if (hidingSpoiler) untrack(() => tts.stop());
+});
+const headerStory = $derived(
+	spoiler && showingSpoiler ? { ...displayStory, title: spoiler.title } : displayStory,
+);
+
 // True for fields that the SSE stream hasn't delivered yet while a translation
 // is in progress — used to shimmer the original-language text in place.
 const isFieldPending = $derived((field: string) => {
@@ -136,7 +162,8 @@ const isFieldPending = $derived((field: string) => {
 
 // Create story-specific localization function
 // Pass the story's actual source language when available
-const ss = $derived(createStoryLocalizer(isExpanded, story.sourceLanguage));
+// Labels in the language of the story's text, which can be its English translation (KNEWS-513).
+const ss = $derived(createStoryLocalizer(isExpanded, storyTextLanguage(story)));
 
 // Direction of the story's own text, which is independent of the interface
 // language: <html dir> follows the UI (and must, since it drives nav and
@@ -320,12 +347,12 @@ $effect(() => {
 	>
 		<!-- Story Header -->
 		<StoryHeader
-			story={displayStory}
+			story={headerStory}
 			{contentDir}
 			categoryDir={fieldDirection('category')}
 			{isRead}
 			{isSharedView}
-			{isExpanded}
+			isExpanded={isExpanded && !hidingSpoiler}
 			titleTranslating={isFieldPending('title')}
 			onTitleClick={handleStoryClick}
 			onReadClick={handleReadClick}
@@ -344,47 +371,66 @@ $effect(() => {
 			selectedWordsCount={flashcards.selectedCount}
 		/>
 
+		{#if spoiler}
+			<StorySpoilerGate
+				spoils={spoiler.spoils}
+				reason={spoiler.reason}
+				{isExpanded}
+				revealed={showingSpoiler}
+				onReveal={() => {
+					spoilerRevealed = true;
+				}}
+				onHide={spoilerRevealed && !spoilerSettings.show
+					? () => {
+							spoilerRevealed = false;
+						}
+					: undefined}
+			/>
+		{/if}
+
 		<!-- Expanded Content -->
 		{#if isExpanded}
-			<div
-				class="dark:bg-dark-bg flex flex-col bg-white py-4 [&>section:first-of-type]:mt-0"
-				role="region"
-				aria-label="Story content"
-				dir={contentDir}
-			>
-				<!-- Show skeleton while auto-simplifying -->
-				{#if simplification.isLoading && simplification.isAutoSimplified}
-					<StoryContentSkeleton readingLevel={simplification.defaultLevel} />
-				{:else}
-					<!-- Translation indicator -->
-					{#if isStoryTranslating}
-						<StoryTranslationOverlay
-							{translatedFields}
-							targetLanguage={story.selectedLanguage}
-							sourceLanguage={story.sourceLanguage}
+			{#if !hidingSpoiler}
+				<div
+					class="dark:bg-dark-bg flex flex-col bg-white py-4 [&>section:first-of-type]:mt-0"
+					role="region"
+					aria-label="Story content"
+					dir={contentDir}
+				>
+					<!-- Show skeleton while auto-simplifying -->
+					{#if simplification.isLoading && simplification.isAutoSimplified}
+						<StoryContentSkeleton readingLevel={simplification.defaultLevel} />
+					{:else}
+						<!-- Translation indicator -->
+						{#if isStoryTranslating}
+							<StoryTranslationOverlay
+								{translatedFields}
+								targetLanguage={story.selectedLanguage}
+								sourceLanguage={story.sourceLanguage}
+							/>
+						{/if}
+
+						<!-- Dynamic Sections based on user settings -->
+						<StorySectionManager
+							story={displayStory}
+							{imagesPreloaded}
+							{isFieldPending}
+							{fieldDirection}
+							bind:showSourceOverlay
+							bind:currentSource
+							bind:sourceArticles
+							bind:currentMediaInfo
+							bind:isLoadingMediaInfo
+							storyLocalizer={ss}
+							flashcardMode={flashcards.enabled && !flashcards.isExporting}
+							selectedWords={flashcards.selectedWords}
+							selectedPhrases={flashcards.selectedPhrases}
+							shouldJiggle={flashcards.shouldJiggle}
+							onWordClick={flashcards.selectWord}
 						/>
 					{/if}
-
-					<!-- Dynamic Sections based on user settings -->
-					<StorySectionManager
-						story={displayStory}
-						{imagesPreloaded}
-						{isFieldPending}
-						{fieldDirection}
-						bind:showSourceOverlay
-						bind:currentSource
-						bind:sourceArticles
-						bind:currentMediaInfo
-						bind:isLoadingMediaInfo
-						storyLocalizer={ss}
-						flashcardMode={flashcards.enabled && !flashcards.isExporting}
-						selectedWords={flashcards.selectedWords}
-						selectedPhrases={flashcards.selectedPhrases}
-						shouldJiggle={flashcards.shouldJiggle}
-						onWordClick={flashcards.selectWord}
-					/>
-				{/if}
-			</div>
+				</div>
+			{/if}
 
 			<!-- Share/Report/Close belong to the page, not the story: they're
 			     interface controls in the interface language. Left inside the

@@ -120,19 +120,19 @@ const FEEDS_FILE_URL = 'https://github.com/kagisearch/kite-public/blob/main/kite
 		>
 			<div
 				bind:this={dialogElement}
-				class="w-full max-w-lg bg-white dark:bg-graphite-850 rounded-xl shadow-2xl overflow-hidden"
+				class="w-full max-w-lg overflow-hidden rounded-xl border border-primary-100 bg-modal-bg shadow-2xl"
 				role="document"
 				transition:scale={{ duration: modal.getTransitionDuration(), start: 0.95, opacity: 0 }}
 			>
 				<!-- Header -->
 				<div class="flex items-center justify-between p-4 border-b border-primary-100">
-					<h2 id="contribute-title" class="text-lg font-semibold text-primary">
+					<h2 id="contribute-title" class="text-lg font-bold text-primary">
 						{s('settings.categories.contribute.title') || 'Contribute a Category'}
 					</h2>
 					<button
 						bind:this={closeButtonRef}
 						onclick={onClose}
-						class="p-1.5 text-primary-400 hover:text-primary-600 rounded-lg hover:bg-primary-50 focus-visible-ring"
+						class="cursor-pointer rounded-full p-1.5 text-primary-600 hover:bg-primary-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
 						aria-label={s('ui.close') || 'Close'}
 					>
 						<IconX size={20} />
@@ -149,41 +149,41 @@ const FEEDS_FILE_URL = 'https://github.com/kagisearch/kite-public/blob/main/kite
 
 					<!-- Requirements -->
 					<div class="space-y-3">
-						<h3 class="text-sm font-medium text-primary">
+						<h3 class="text-sm font-bold text-primary">
 							{s('settings.categories.contribute.requirements') || 'Guidelines:'}
 						</h3>
-						<ul class="space-y-2.5">
+						<ul class="space-y-3 rounded-xl border border-primary-100 bg-primary-50 p-4">
 							<li class="flex items-start gap-2.5 text-sm text-primary-600">
 								<IconRss size={18} class="shrink-0 mt-0.5 text-accent-links" />
 								<span>
-									<strong class="text-primary"
+									<strong class="block text-primary"
 										>{s('settings.categories.contribute.req1Title') ||
-											'25+ RSS feeds (more is better)'}</strong
+											'25 or more RSS feeds'}</strong
 									>
-									{' '}{s('settings.categories.contribute.req1Desc') ||
-										'\u2014 the more high-quality feeds, the better the coverage'}
+									{s('settings.categories.contribute.req1Desc') ||
+										'More good feeds means better coverage.'}
 								</span>
 							</li>
 							<li class="flex items-start gap-2.5 text-sm text-primary-600">
 								<IconCheck size={18} class="shrink-0 mt-0.5 text-green-500" />
 								<span>
-									<strong class="text-primary"
+									<strong class="block text-primary"
 										>{s('settings.categories.contribute.req2Title') ||
-											'No need for "balance"'}</strong
+											'No need for balance'}</strong
 									>
-									{' '}{s('settings.categories.contribute.req2Desc') ||
-										'\u2014 a left-wing source doesn\u2019t need a right-wing counterpart. State media, partisan outlets, all fine. Our system corroborates facts across multiple sources, so outliers can\u2019t skew the output. This is also why more sources = better'}
+									{s('settings.categories.contribute.req2Desc') ||
+										"A left-leaning source doesn't need a right-leaning one to match it, and state media or partisan outlets are fine too. We check facts across many sources, so one outlier can't skew a story. That's also why more sources help."}
 								</span>
 							</li>
 							<li class="flex items-start gap-2.5 text-sm text-primary-600">
 								<IconAlertTriangle size={18} class="shrink-0 mt-0.5 text-amber-500" />
 								<span>
-									<strong class="text-primary"
+									<strong class="block text-primary"
 										>{s('settings.categories.contribute.req3Title') ||
 											'No conspiracy content'}</strong
 									>
-									{' '}{s('settings.categories.contribute.req3Desc') ||
-										'\u2014 no fabricated claims, event denial, or hoax content'}
+									{s('settings.categories.contribute.req3Desc') ||
+										'No made-up claims, denial of real events, or hoaxes.'}
 								</span>
 							</li>
 						</ul>
@@ -193,7 +193,7 @@ const FEEDS_FILE_URL = 'https://github.com/kagisearch/kite-public/blob/main/kite
 					<div class="space-y-3 pt-2">
 						<a
 							href="/contribute"
-							class="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors focus-visible-ring"
+							class="flex w-full items-center justify-center gap-2 rounded-full bg-primary-850 px-4 py-2 text-sm font-medium text-primary-25 transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
 						>
 							<IconRss size={18} />
 							{s('settings.categories.contribute.suggestButton') || 'Suggest a Category'}
@@ -210,7 +210,7 @@ const FEEDS_FILE_URL = 'https://github.com/kagisearch/kite-public/blob/main/kite
 							<div class="w-full border-t border-primary-100"></div>
 						</div>
 						<div class="relative flex justify-center text-xs">
-							<span class="px-2 bg-white dark:bg-graphite-850 text-primary-600">
+							<span class="bg-modal-bg px-2 text-primary-600">
 								{s('settings.categories.contribute.or') || 'or'}
 							</span>
 						</div>
@@ -222,7 +222,7 @@ const FEEDS_FILE_URL = 'https://github.com/kagisearch/kite-public/blob/main/kite
 							href={ISSUE_URL}
 							target="_blank"
 							rel="noopener noreferrer"
-							class="inline-flex items-center gap-1.5 text-sm text-accent-links hover:opacity-80 focus-visible-ring rounded"
+							class="inline-flex items-center gap-1.5 rounded text-sm text-accent-links hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
 						>
 							<IconBrandGithub size={14} />
 							{s('settings.categories.contribute.openIssue') || 'Open a GitHub issue'}
@@ -233,7 +233,7 @@ const FEEDS_FILE_URL = 'https://github.com/kagisearch/kite-public/blob/main/kite
 							href={FEEDS_FILE_URL}
 							target="_blank"
 							rel="noopener noreferrer"
-							class="inline-flex items-center gap-1.5 text-sm text-accent-links hover:opacity-80 focus-visible-ring rounded"
+							class="inline-flex items-center gap-1.5 rounded text-sm text-accent-links hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
 						>
 							{s('settings.categories.contribute.prLink') || 'Submit a PR directly'}
 							<IconExternalLink size={14} />

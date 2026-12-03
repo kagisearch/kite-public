@@ -1,5 +1,5 @@
-import path from 'node:path';
 import { sveltekit } from '@sveltejs/kit/vite';
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -15,7 +15,6 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			$lib: path.resolve('./src/lib'),
-			'$app/environment': path.resolve('./src/app.ts'),
 		},
 	},
 });

@@ -1,3 +1,4 @@
+import { storyLanguageFor } from '$lib/client/storyLanguage.svelte';
 import { STORIES_PER_CATEGORY, buildCategoryList } from '$lib/constants/categories';
 import type { Story } from '$lib/types';
 import type { SeedData } from '$lib/types/seed';
@@ -52,12 +53,14 @@ export async function fetchSeed(
 		if (!categoriesRes.ok) return null;
 		const categoriesData = (await categoriesRes.json()) as {
 			hasOnThisDay?: boolean;
+			hasComingUp?: boolean;
 			categories: Array<{ id: string; categoryId: string; categoryName: string }>;
 		};
 
 		const { categories, categoryMap } = buildCategoryList(
 			categoriesData.categories || [],
 			categoriesData.hasOnThisDay || false,
+			categoriesData.hasComingUp || false,
 		);
 
 		// Only fetch stories for the current category. Other categories
@@ -69,16 +72,20 @@ export async function fetchSeed(
 			: undefined;
 
 		const allCategoryStories: Record<string, Story[]> = {};
+		const storyLanguages: Record<string, string> = {};
 		let totalReadCountSum = 0;
 
 		if (targetUuid) {
+			// Under Default, a category the reader doesn't follow loads in English (KNEWS-532).
+			const storyLang = lang === 'default' ? storyLanguageFor(targetCategoryId!) : lang;
 			try {
 				const r = await fetch(
-					`/api/batches/${batch.id}/categories/${targetUuid}/stories?limit=${STORIES_PER_CATEGORY}&lang=${lang}`,
+					`/api/batches/${batch.id}/categories/${targetUuid}/stories?limit=${STORIES_PER_CATEGORY}&lang=${storyLang}`,
 				);
 				if (r.ok) {
 					const json = (await r.json()) as { stories: Story[]; readCount?: number };
 					allCategoryStories[targetCategoryId!] = json.stories || [];
+					storyLanguages[targetCategoryId!] = storyLang;
 					totalReadCountSum = json.readCount || 0;
 				}
 			} catch {
@@ -97,6 +104,7 @@ export async function fetchSeed(
 			allCategoryStories,
 			timestamp: new Date(batch.createdAt).getTime() / 1000,
 			hasOnThisDay: categoriesData.hasOnThisDay || false,
+			hasComingUp: categoriesData.hasComingUp || false,
 			chaosIndex: chaosData?.chaosIndex,
 			chaosDescription: chaosData?.chaosDescription,
 			chaosLastUpdated: chaosData?.chaosLastUpdated,
@@ -108,6 +116,7 @@ export async function fetchSeed(
 			// user's current category — handleDataLoaded falls through to
 			// state.currentCategory when seed.preferredCategory is empty.
 			preferredCategory: '',
+			storyLanguages,
 			// Reload paths run client-side where localStorage is canonical;
 			// no need to ship enabled in the seed.
 		};

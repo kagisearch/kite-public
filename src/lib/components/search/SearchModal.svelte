@@ -1,5 +1,6 @@
 <script lang="ts">
 import { browser } from '$app/environment';
+import { replaceAppUrl } from '$lib/client/appUrl';
 import { s } from '$lib/client/localization.svelte';
 import { features } from '$lib/config/features';
 import { type SearchResult, SearchService } from '$lib/services/search';
@@ -8,17 +9,29 @@ import { scrollLock } from '$lib/utils/scrollLock';
 import SearchInput from './SearchInput.svelte';
 import SearchResults from './SearchResults.svelte';
 import { IconLoader2 } from '@tabler/icons-svelte';
+import { untrack } from 'svelte';
 
 interface Props {
 	visible: boolean;
 	allCategoryStories: Record<string, Story[]>;
 	categories: Category[];
 	currentCategory: string;
+	/** Query to pre-fill and run when the modal opens (from a /search?q= URL). */
+	initialQuery?: string;
+	onInitialQueryUsed?: () => void;
 	onClose: () => void;
 	onSelectStory: (categoryId: string, story: Story, batchId?: string, batchDate?: string) => void;
 }
 
-let { visible, allCategoryStories, categories, onClose, onSelectStory }: Props = $props();
+let {
+	visible,
+	allCategoryStories,
+	categories,
+	initialQuery = '',
+	onInitialQueryUsed,
+	onClose,
+	onSelectStory,
+}: Props = $props();
 
 // Initialize search service
 let searchService: SearchService;
@@ -69,15 +82,90 @@ $effect(() => {
 		// Reset loading state when modal opens
 		isLoadingBatch = false;
 
-		// Focus input
-		if (searchInput) {
-			const element = searchInput.getElement();
-			if (element) {
-				setTimeout(() => element.focus(), 0);
-			}
+		// Untracked: clearing the query after use must not re-run this effect.
+		const prefill = untrack(() => initialQuery);
+
+		// Focus input. The input binds after the first run, which re-runs this
+		// effect, so the initial query is applied only once the element exists.
+		const element = searchInput?.getElement();
+		if (element) {
+			if (prefill) element.textContent = prefill;
+			setTimeout(() => {
+				element.focus();
+				if (prefill) placeCaretAtEnd(element);
+			}, 0);
+
+			// Consume the initial query (even an empty one) so reopening starts blank.
+			untrack(() => {
+				onInitialQueryUsed?.();
+				if (prefill) handleInput(prefill, prefill.length);
+			});
 		}
 	}
 });
+
+// Other categories load in the background after the first paint, so a search
+// run right away (e.g. from a /search?q= link) only sees some of them. Re-run
+// the current query whenever more stories arrive while the modal is open.
+// Count stories, not keys: the DB seed can pre-create empty category arrays.
+let searchedStoryCount = 0;
+$effect(() => {
+	let count = 0;
+	for (const stories of Object.values(allCategoryStories)) count += stories?.length ?? 0;
+	if (!visible) {
+		searchedStoryCount = 0;
+		return;
+	}
+	const grew = count > searchedStoryCount;
+	searchedStoryCount = count;
+	if (!grew) return;
+	untrack(() => {
+		if (!searchState.query) return;
+		const text = searchInput?.getTextFromContentEditable() ?? '';
+		if (text) handleInput(text, text.length);
+	});
+});
+
+// Mirror the query into ?q= while the modal is open, so refresh and copied
+// links bring the search back (KNEWS-558). replaceState, not pushState: typing
+// must not fill the history. Debounced because Safari throws on rapid calls.
+let urlSyncedWhileOpen = false;
+$effect(() => {
+	if (!browser) return;
+	const query = visible ? searchState.query.trim() : '';
+	if (!visible && !urlSyncedWhileOpen) return; // never strip a ?q= the page hasn't used yet
+	urlSyncedWhileOpen = visible;
+
+	const timer = setTimeout(
+		() => {
+			const url = new URL(window.location.href);
+			if ((url.searchParams.get('q') ?? '') === query && (query || !url.searchParams.has('q'))) {
+				return;
+			}
+			if (query) url.searchParams.set('q', query);
+			else url.searchParams.delete('q');
+			// replaceAppUrl, so Back/Forward (which restores page.state.appUrl,
+			// KNEWS-512) brings the search back too.
+			try {
+				replaceAppUrl(url.pathname + url.search + url.hash);
+			} catch {
+				// Router not initialised yet; the URL just isn't mirrored this time.
+			}
+		},
+		visible ? 300 : 0,
+	);
+	return () => clearTimeout(timer);
+});
+
+function placeCaretAtEnd(element: HTMLElement) {
+	const selection = window.getSelection();
+	if (!selection) return;
+	const range = document.createRange();
+	range.selectNodeContents(element);
+	range.collapse(false);
+	selection.removeAllRanges();
+	selection.addRange(range);
+}
 
 // Handle scroll lock
 $effect(() => {

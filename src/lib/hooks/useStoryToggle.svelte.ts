@@ -3,6 +3,7 @@ import { kiteDB } from '$lib/db/dexie';
 import type { Story } from '$lib/types';
 import type { HistoryManagerInstance } from '$lib/types/components';
 import type { StoryWithCategory } from '$lib/utils/storyOrdering';
+import { sameEventStories } from '$lib/utils/twinStories';
 
 interface StoryToggleOptions {
 	isSinglePageMode: boolean;
@@ -76,14 +77,27 @@ export function useStoryToggle(
 					uuid: story.id,
 				});
 
-				// Update read stories state
+				// Update read stories state; the same event's stories in other categories count as read too (KNEWS-522)
+				const twins = sameEventStories(story);
 				const currentReadStories = getReadStories();
-				setReadStories({ ...currentReadStories, [uniqueStoryId]: true });
+				setReadStories({
+					...currentReadStories,
+					[uniqueStoryId]: true,
+					...Object.fromEntries(twins.map((twin) => [twin.cluster_id, true])),
+				});
 
 				// Also save to IndexedDB (non-blocking)
 				const categoryUuid = opts.categoryMap[opts.currentCategory];
 				if (story.id) {
 					kiteDB.markStoryAsRead(story.id, story.title, opts.currentBatchId, categoryUuid);
+				}
+				for (const twin of twins) {
+					kiteDB.markStoryAsRead(
+						twin.cluster_id,
+						twin.title,
+						opts.currentBatchId,
+						twin.category_uuid,
+					);
 				}
 
 				// Update URL with story index

@@ -49,6 +49,15 @@ export const ALL_LANGUAGES: SupportedLanguage[] = [...SUPPORTED_LANGUAGES, ...ON
 const NON_CONTENT_CODES = new Set(['default', 'source', 'custom']);
 
 /**
+ * Every concrete content language a client may ask a story to be translated
+ * into. On-demand translation calls a paid API and stores a row per
+ * language, so anything outside this set is rejected (KNEWS-564).
+ */
+export const CONTENT_LANGUAGE_CODES = new Set(
+	ALL_LANGUAGES.map((l) => l.code).filter((code) => !NON_CONTENT_CODES.has(code)),
+);
+
+/**
  * Languages served via the on-demand path: batch fetches fall back to
  * source-language rows, any stored cluster_translations (full rows on
  * historical batches, SSE-persisted rows on new ones) are layered back on

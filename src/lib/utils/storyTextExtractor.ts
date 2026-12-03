@@ -5,7 +5,13 @@
 import { stripCitations } from './citationUtils';
 
 // Sections to skip (non-text content)
-export const SECTIONS_WITHOUT_TEXT = new Set(['primaryImage', 'secondaryImage', 'sources']);
+// storySoFar (KNEWS-502) is loaded separately, never translated in the stream, and is a list of links.
+export const SECTIONS_WITHOUT_TEXT = new Set([
+	'primaryImage',
+	'secondaryImage',
+	'sources',
+	'storySoFar',
+]);
 
 // Special case mappings for sections that don't follow the pattern
 // Note: businessAngle and quotes are handled specially in extractSectionText

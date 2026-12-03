@@ -19,6 +19,7 @@ export interface SeedData {
 	allCategoryStories: Record<string, Story[]>;
 	timestamp: number;
 	hasOnThisDay: boolean;
+	hasComingUp?: boolean;
 	chaosIndex?: number;
 	chaosDescription?: string;
 	chaosLastUpdated?: string;
@@ -41,6 +42,11 @@ export interface SeedData {
 	 * cookieless requests; the client's localStorage init takes over instead.
 	 */
 	enabled?: string[];
+	/**
+	 * The `lang` each seeded category's stories were loaded with, so the client
+	 * can tell when a category needs reloading in another language (KNEWS-532).
+	 */
+	storyLanguages?: Record<string, string>;
 	/**
 	 * SSR mirror of the content filter settings needed by StoryList. When
 	 * omitted, the server resets the content filter store to defaults for the

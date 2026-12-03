@@ -25,6 +25,9 @@ export function getCategoryDisplayName(category: Category, metadata: CategoryMet
 	if (category.id === 'onthisday') {
 		return s('category.todayInHistory', undefined, true) ?? 'Today in History';
 	}
+	if (category.id === 'comingup') {
+		return s('category.comingUp', undefined, true) ?? 'Coming Up';
+	}
 
 	// For community categories: Use display_names from metadata
 	if (!metadata.isCore && metadata.displayNames) {

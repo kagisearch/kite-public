@@ -361,6 +361,18 @@ $effect(() => {
 	</label>
 {/if}
 
+<!-- Escape on an open list closes only the list, wherever focus is (a mouse
+     click leaves it outside), not a dialog the Select sits in. -->
+<svelte:window
+	onkeydowncapture={(e) => {
+		if (isOpen && e.key === 'Escape') {
+			e.preventDefault();
+			e.stopPropagation();
+			closeDropdown();
+		}
+	}}
+/>
+
 <div bind:this={container} class="relative select-none {className} z-dropdown">
 	<button
 		type="button"
@@ -427,7 +439,7 @@ $effect(() => {
 		}}
 	>
 		<span
-			class="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap {value
+			class="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap {value
 				? 'font-medium'
 				: 'text-zinc-500 dark:text-zinc-400'}"
 		>
@@ -435,7 +447,8 @@ $effect(() => {
 				{@const IconComponent = selectedOption.icon}
 				<IconComponent class="size-4 flex-shrink-0" />
 			{/if}
-			{displayValue}
+			<!-- Its own box, so a long value ends in an ellipsis -->
+			<span class="truncate">{displayValue}</span>
 			{#if displayGender}
 				<span class={genderClass}>
 					({displayGender})

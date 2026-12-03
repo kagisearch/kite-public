@@ -138,19 +138,18 @@ function tryParse(value: string): unknown {
 			<div class="space-y-3">
 				<button
 					onclick={pushLocal}
-					class="w-full text-left p-4 rounded-lg border-2 border-primary-100 hover:border-purple-400 transition-colors"
+					type="button"
+					class="w-full cursor-pointer rounded-xl border border-primary-200 bg-input-bg p-4 text-start transition-colors hover:border-purple-600 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
 				>
 					<div class="flex items-start gap-3">
-						<div
-							class="mt-0.5 rounded-lg bg-purple-100 dark:bg-purple-900/40 p-2 text-accent-links"
-						>
-							<IconArrowUp size={18} />
+						<div class="mt-0.5 flex-none rounded-lg bg-primary-50 p-2 text-accent-links">
+							<IconArrowUp size={18} aria-hidden="true" />
 						</div>
 						<div>
-							<div class="text-sm font-medium text-primary">
+							<div class="text-sm font-bold text-primary">
 								{s('syncSetup.pushLocal.title') || 'Use this device'}
 							</div>
-							<div class="text-xs text-primary-600 mt-0.5">
+							<div class="mt-1 text-xs leading-[1.6] text-primary-600">
 								{s('syncSetup.pushLocal.description') ||
 									'Replace cloud settings with your current settings'}
 							</div>
@@ -160,19 +159,18 @@ function tryParse(value: string): unknown {
 
 				<button
 					onclick={pullRemote}
-					class="w-full text-left p-4 rounded-lg border-2 border-primary-100 hover:border-purple-400 transition-colors"
+					type="button"
+					class="w-full cursor-pointer rounded-xl border border-primary-200 bg-input-bg p-4 text-start transition-colors hover:border-purple-600 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
 				>
 					<div class="flex items-start gap-3">
-						<div
-							class="mt-0.5 rounded-lg bg-green-100 dark:bg-green-900/40 p-2 text-green-600 dark:text-green-400"
-						>
-							<IconArrowDown size={18} />
+						<div class="mt-0.5 flex-none rounded-lg bg-primary-50 p-2 text-accent-links">
+							<IconArrowDown size={18} aria-hidden="true" />
 						</div>
 						<div>
-							<div class="text-sm font-medium text-primary">
+							<div class="text-sm font-bold text-primary">
 								{s('syncSetup.pullRemote.title') || 'Use cloud settings'}
 							</div>
-							<div class="text-xs text-primary-600 mt-0.5">
+							<div class="mt-1 text-xs leading-[1.6] text-primary-600">
 								{s('syncSetup.pullRemote.description') ||
 									'Replace your current settings with cloud settings'}
 							</div>
@@ -182,19 +180,18 @@ function tryParse(value: string): unknown {
 
 				<button
 					onclick={merge}
-					class="w-full text-left p-4 rounded-lg border-2 border-primary-100 hover:border-purple-400 transition-colors"
+					type="button"
+					class="w-full cursor-pointer rounded-xl border border-primary-200 bg-input-bg p-4 text-start transition-colors hover:border-purple-600 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
 				>
 					<div class="flex items-start gap-3">
-						<div
-							class="mt-0.5 rounded-lg bg-purple-100 dark:bg-purple-900/40 p-2 text-accent-links"
-						>
-							<IconArrowsExchange size={18} />
+						<div class="mt-0.5 flex-none rounded-lg bg-primary-50 p-2 text-accent-links">
+							<IconArrowsExchange size={18} aria-hidden="true" />
 						</div>
 						<div>
-							<div class="text-sm font-medium text-primary">
+							<div class="text-sm font-bold text-primary">
 								{s('syncSetup.merge.title') || 'Merge'}
 							</div>
-							<div class="text-xs text-primary-600 mt-0.5">
+							<div class="mt-1 text-xs leading-[1.6] text-primary-600">
 								{s('syncSetup.merge.description') ||
 									'Keep your settings and add any missing cloud settings'}
 							</div>
@@ -238,7 +235,8 @@ function tryParse(value: string): unknown {
 					onclick={() => {
 						step = 'choose';
 					}}
-					class="mt-2 text-sm text-accent-links hover:underline"
+					type="button"
+					class="mt-2 rounded-full border border-primary-400 px-4 py-1.5 text-sm text-primary transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
 				>
 					{s('syncSetup.tryAgain') || 'Try again'}
 				</button>

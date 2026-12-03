@@ -101,6 +101,16 @@ export function parseCoreFeedsPy(content: string): KiteFeedsData {
 }
 
 /**
+ * Quote a string as a Python string literal. JSON string syntax is a subset
+ * of Python's, so this escapes quotes, backslashes and control characters
+ * and can never break out of the literal (KNEWS-561). Plain URLs and
+ * category names come out exactly as `"value"`.
+ */
+function pyString(value: string): string {
+	return JSON.stringify(value);
+}
+
+/**
  * Serialize a core feeds dict back to Python format.
  * Produces: feeds = { "Name": ["url", ...], ... }
  */
@@ -108,11 +118,37 @@ export function serializeCoreFeedsPy(feeds: Record<string, string[]>): string {
 	const sortedKeys = Object.keys(feeds).sort((a, b) => a.localeCompare(b));
 	const entries = sortedKeys.map((key) => {
 		const urls = feeds[key].sort();
-		const urlLines = urls.map((url) => `        "${url}",`).join('\n');
-		return `    "${key}": [\n${urlLines}\n    ],`;
+		const urlLines = urls.map((url) => `        ${pyString(url)},`).join('\n');
+		return `    ${pyString(key)}: [\n${urlLines}\n    ],`;
 	});
 
 	return `feeds = {\n${entries.join('\n')}\n}\n`;
+}
+
+/**
+ * Markdown list of feeds for the "### Added feeds" section of a contribution
+ * PR. Each URL is a code span: feed URLs may contain a space, and text after
+ * it (`@user`, `#123`) must not mention or link anything (KNEWS-561).
+ * Backticks are rejected in submitted URLs, so a span can't close early.
+ */
+export function formatPrFeedList(feeds: string[]): string {
+	return feeds.map((url) => `- \`${url}\``).join('\n');
+}
+
+/**
+ * Feed URLs from the "### Added feeds" section of a contribution PR body.
+ * Reads the code-span format from formatPrFeedList and the older plain
+ * `- https://...` lines of PRs opened before it.
+ */
+export function parsePrFeedList(body: string): string[] {
+	const section = body.match(/### Added feeds\n([\s\S]*?)(?:\n---|\n##|$)/);
+	if (!section) return [];
+	const urls: string[] = [];
+	for (const line of section[1].split('\n')) {
+		const match = line.match(/^- `(https?:\/\/[^`]+)`/) ?? line.match(/^- (https?:\/\/.+)/);
+		if (match) urls.push(match[1].trim());
+	}
+	return urls;
 }
 
 /**
@@ -299,7 +335,7 @@ export function generateManualPrSnippet(opts: {
 
 	if (isCore && !isNew) {
 		// Core category: edit core_feeds.py (snippet mode)
-		const feedLines = feeds.map((url) => `        "${url}",`).join('\n');
+		const feedLines = feeds.map((url) => `        ${pyString(url)},`).join('\n');
 		return {
 			editUrl: 'https://github.com/kagisearch/kite-public/edit/main/core_feeds.py',
 			fileName: 'core_feeds.py',

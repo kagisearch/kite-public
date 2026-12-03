@@ -479,6 +479,8 @@ class SyncManager {
 				'disabledCategories',
 				// Content filter (complex with keywords, presets, mode, scope)
 				'kite-content-filter',
+				// Spoiler hiding (KNEWS-570)
+				'showSpoilers',
 				// Sections (full configuration including order and visibility)
 				'kite-sections',
 				// Experimental features (all 4 settings)

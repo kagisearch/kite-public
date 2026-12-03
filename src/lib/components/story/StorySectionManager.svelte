@@ -27,6 +27,7 @@ import StorySources from './StorySources.svelte';
 import StorySuggestedQnA from './StorySuggestedQnA.svelte';
 import StorySummary from './StorySummary.svelte';
 import StoryTextSection from './StoryTextSection.svelte';
+import StoryThread from './StoryThread.svelte';
 import StoryTimeline from './StoryTimeline.svelte';
 
 // Helper to extract domain from a URL for image attribution fallback
@@ -188,6 +189,9 @@ function hasContent(sectionId: string): boolean {
 			return !!story.technical_specifications;
 		case 'timeline':
 			return !!story.timeline?.length;
+		case 'storySoFar':
+			// Loaded on open; the section renders nothing when the story has no thread.
+			return !!story.id;
 		case 'internationalReactions':
 			return !!story.international_reactions?.length;
 		case 'suggestedQnA':
@@ -596,6 +600,8 @@ const businessAngleCitedArticles = $derived.by(() => {
 				{shouldJiggle}
 				{onWordClick}
 			/>
+		{:else if section.id === 'storySoFar' && story.id}
+			<StoryThread storyId={story.id} language={story.selectedLanguage} {storyLocalizer} />
 		{:else if section.id === 'internationalReactions'}
 			<StoryInternationalReactions
 				reactions={story.international_reactions}

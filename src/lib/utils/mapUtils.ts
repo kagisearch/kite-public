@@ -45,7 +45,7 @@ export function isIOSDevice(): boolean {
 export function openMapLocation(
 	location: string,
 	coordinates?: { lat: number; lon: number },
-	session?: Session | null,
+	session?: ClientSession | null,
 ): void {
 	if (!location) return;
 

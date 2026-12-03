@@ -3,10 +3,13 @@ import { browser } from '$app/environment';
 import { s } from '$lib/client/localization.svelte';
 import { languageSettings } from '$lib/data/settings.svelte.js';
 import { dataService } from '$lib/services/dataService';
+import type { ChaosDriver } from '$lib/types';
 import { createModalBehavior } from '$lib/utils/modalBehavior.svelte';
+import { safeHref } from '$lib/utils/safeHref';
 import { splitFirstSentence } from '$lib/utils/sentenceSplitter';
+import { getTensionContext, getTensionLevel, TENSION_LEVELS } from '$lib/utils/worldTension';
+import type { TensionLevel } from '$lib/utils/worldTension';
 import type { Chart as ChartType } from 'chart.js/auto';
-import type LottieAnimationType from './LottieAnimation.svelte';
 import { useOverlayScrollbars } from 'overlayscrollbars-svelte';
 import Portal from 'svelte-portal';
 import { fade } from 'svelte/transition';
@@ -32,11 +35,13 @@ let {
 
 let showExplanation = $state(false);
 let historicalData = $state<Array<{ date: string; score: number; summary: string }>>([]);
+// Stories driving the score (KNEWS-514); fetched when the modal opens.
+let drivers = $state<ChaosDriver[]>([]);
+let driversLoadedFor: string | undefined;
 let isLoadingHistory = $state(false);
 let chartCanvas = $state<HTMLCanvasElement>();
 let chartInstance: ChartType | null = null;
 let ChartCtor: typeof import('chart.js/auto').default | null = null;
-let LottieAnimation = $state<typeof LottieAnimationType | null>(null);
 let scrollContainer = $state<HTMLElement>();
 
 async function ensureChart() {
@@ -50,12 +55,6 @@ async function ensureChart() {
 	return ChartCtor;
 }
 
-async function ensureLottieAnimation() {
-	if (LottieAnimation) return;
-	const mod = await import('./LottieAnimation.svelte');
-	LottieAnimation = mod.default;
-}
-
 // Modal behavior
 const modal = createModalBehavior();
 
@@ -66,10 +65,13 @@ $effect.pre(() => {
 	if (lastKnownUpdate !== undefined && currentUpdate !== lastKnownUpdate) {
 		// Clear cached data so it gets re-fetched next time modal opens
 		historicalData = [];
+		drivers = [];
+		driversLoadedFor = undefined;
 		// If modal is already open, trigger a refresh
 		if (open && !isLoadingHistory) {
 			refreshHistoricalData();
 		}
+		if (open) refreshDrivers();
 	}
 	lastKnownUpdate = currentUpdate;
 });
@@ -83,6 +85,22 @@ async function refreshHistoricalData() {
 		console.error('Failed to load historical data:', error);
 	} finally {
 		isLoadingHistory = false;
+	}
+}
+
+// Fetch the stories driving the current score. Batches from before drivers
+// were recorded return none, and the section stays hidden.
+async function refreshDrivers() {
+	const language = languageSettings.getLanguageForAPI();
+	const key = `${lastUpdated}|${language}`;
+	if (driversLoadedFor === key) return;
+	driversLoadedFor = key;
+	try {
+		const data = await dataService.loadChaosIndex(language);
+		if (driversLoadedFor === key) drivers = data?.drivers ?? [];
+	} catch (error) {
+		console.error('Failed to load chaos index drivers:', error);
+		if (driversLoadedFor === key) driversLoadedFor = undefined;
 	}
 }
 
@@ -101,62 +119,73 @@ const [initializeScrollbar] = useOverlayScrollbars({
 	},
 });
 
-// Get temperature description
-function getTemperatureText(): string {
-	if (score <= 20) return s('worldTension.cool') || 'Cool';
-	if (score <= 40) return s('worldTension.mild') || 'Mild';
-	if (score <= 60) return s('worldTension.warm') || 'Warm';
-	if (score <= 80) return s('worldTension.hot') || 'Hot';
-	return s('worldTension.burning') || 'Burning';
+const LEVEL_FALLBACKS: Record<TensionLevel, string> = {
+	calm: 'Calm',
+	normal: 'Normal',
+	elevated: 'Elevated',
+	high: 'High',
+	severe: 'Severe',
+};
+
+const SCALE_FALLBACKS: Record<TensionLevel, string> = {
+	calm: 'Diplomacy, elections, protests. Nothing is escalating.',
+	normal: 'Some violence, or wars carrying on as they have been.',
+	elevated: 'A war escalates, like a new front opening or a new country being hit.',
+	high: 'A new war starts, or a major power fights another country directly. This happens a few days a year.',
+	severe:
+		'Nuclear powers fight each other, or weapons of mass destruction are used. Extremely rare.',
+};
+
+function levelLabel(level: TensionLevel): string {
+	return s(`worldTension.level.${level}`, undefined, true) || LEVEL_FALLBACKS[level];
 }
+
+function scaleText(level: TensionLevel): string {
+	return s(`worldTension.levelScale.${level}`, undefined, true) || SCALE_FALLBACKS[level];
+}
+
+const level = $derived(getTensionLevel(score));
+const historyContext = $derived(getTensionContext(score, lastUpdated, historicalData));
+
+function contextText(): string {
+	const ctx = historyContext;
+	if (!ctx) return '';
+	if (ctx.kind === 'typical') {
+		return s('worldTension.context.typical', undefined, true) || 'About average for the past month';
+	}
+	const view = { percent: String(ctx.percent) };
+	if (ctx.kind === 'lower') {
+		return (
+			s('worldTension.context.lower', view, true) ||
+			`Lower than ${ctx.percent}% of days in the past month`
+		);
+	}
+	return (
+		s('worldTension.context.higher', view, true) ||
+		`Higher than ${ctx.percent}% of days in the past month`
+	);
+}
+
+const LEVEL_DOT_COLORS: Record<TensionLevel, string> = {
+	calm: 'bg-blue-500',
+	normal: 'bg-green-500',
+	elevated: 'bg-yellow-500',
+	high: 'bg-orange-500',
+	severe: 'bg-red-500',
+};
 
 // Get status color classes
+// Keyed by level so the badge dot and bar match the legend's colours.
+const LEVEL_GRADIENTS: Record<TensionLevel, string> = {
+	calm: 'from-blue-500 to-cyan-500',
+	normal: 'from-green-500 to-emerald-500',
+	elevated: 'from-yellow-500 to-amber-500',
+	high: 'from-orange-500 to-red-500',
+	severe: 'from-red-500 to-red-700',
+};
+
 function getStatusColor(): string {
-	if (score <= 20) return 'from-blue-500 to-cyan-500';
-	if (score <= 40) return 'from-green-500 to-emerald-500';
-	if (score <= 60) return 'from-yellow-500 to-orange-500';
-	if (score <= 80) return 'from-orange-500 to-red-500';
-	return 'from-red-500 to-red-700';
-}
-
-// Import Lottie animations (these will be added from LottieFiles)
-let weatherAnimations = $state<Record<string, any>>({});
-
-// Load animations dynamically
-async function loadAnimations() {
-	try {
-		// Import component + all animation data in parallel so lottie-web
-		// ships only when the modal opens.
-		const [snow, sunnyCloudy, storm, smallFire, bigFire] = await Promise.all([
-			import('$lib/assets/lottie/snow.json'),
-			import('$lib/assets/lottie/sunny-cloudy.json'),
-			import('$lib/assets/lottie/storm.json'), // Storm with lightning
-			import('$lib/assets/lottie/small-fire.json'), // Small fire for "very hot"
-			import('$lib/assets/lottie/big-fire.json'), // Big violent fire for "on fire"
-			ensureLottieAnimation(),
-		]);
-
-		weatherAnimations = {
-			snow: snow.default || snow,
-			sunnyCloudy: sunnyCloudy.default || sunnyCloudy,
-			storm: storm.default || storm,
-			smallFire: smallFire.default || smallFire,
-			bigFire: bigFire.default || bigFire,
-		};
-	} catch (error) {
-		console.error('Failed to load animations:', error);
-	}
-}
-
-// Get weather animation based on score
-function getWeatherAnimation(): string {
-	if (score <= 20)
-		return 'snow'; // Cool - peaceful/cold
-	else if (score <= 40)
-		return 'sunnyCloudy'; // Mild - partly cloudy
-	else if (score <= 80)
-		return 'smallFire'; // Warm/Hot - fire
-	else return 'bigFire'; // Burning - big fire
+	return LEVEL_GRADIENTS[level];
 }
 
 // Handle click to show modal
@@ -174,10 +203,7 @@ async function handleClick() {
 		}
 	}
 
-	// Load animations if not already loaded
-	if (Object.keys(weatherAnimations).length === 0) {
-		await loadAnimations();
-	}
+	refreshDrivers();
 
 	// Load historical data if not cached
 	if (!isLoadingHistory && historicalData.length === 0) {
@@ -231,9 +257,7 @@ $effect(() => {
 $effect(() => {
 	if (open && browser) {
 		// Trigger data loading if modal was opened externally
-		if (Object.keys(weatherAnimations).length === 0) {
-			loadAnimations();
-		}
+		refreshDrivers();
 		if (!isLoadingHistory && historicalData.length === 0) {
 			refreshHistoricalData();
 		}
@@ -268,6 +292,23 @@ function getScoreRGB(value: number): [number, number, number] {
 	return COLOR_STOPS[COLOR_STOPS.length - 1][1];
 }
 
+// Same hues as LEVEL_DOT_COLORS (Tailwind 500s), for the chart's level zones.
+const LEVEL_RGB: Record<TensionLevel, string> = {
+	calm: '59, 130, 246',
+	normal: '34, 197, 94',
+	elevated: '234, 179, 8',
+	high: '249, 115, 22',
+	severe: '239, 68, 68',
+};
+
+// Each level's zone on the 0-100 axis: bands are whole numbers (26-40), so
+// the borders sit halfway between them.
+const LEVEL_ZONES = TENSION_LEVELS.map((band) => ({
+	level: band.level,
+	from: band.min === 0 ? 0 : band.min - 0.5,
+	to: band.max === 100 ? 100 : band.max + 0.5,
+}));
+
 function getScoreColor(value: number, alpha: number = 1): string {
 	const [r, g, b] = getScoreRGB(value);
 	return `rgba(${r}, ${g}, ${b}, ${alpha})`;
@@ -288,13 +329,30 @@ async function createChart() {
 	const ctx = chartCanvas.getContext('2d')!;
 	const scores = historicalData.map((d) => d.score);
 
+	// Faint level zones behind the line: the level is decided first and the
+	// score placed inside its band, so a jump usually means a change of level.
+	const levelZones = {
+		id: 'tensionLevelZones',
+		beforeDatasetsDraw(chart: ChartType) {
+			const { ctx: c, chartArea, scales } = chart;
+			c.save();
+			for (const zone of LEVEL_ZONES) {
+				const top = scales.y.getPixelForValue(zone.to);
+				const bottom = scales.y.getPixelForValue(zone.from);
+				c.fillStyle = `rgba(${LEVEL_RGB[zone.level]}, ${isDark ? 0.09 : 0.1})`;
+				c.fillRect(chartArea.left, top, chartArea.right - chartArea.left, bottom - top);
+			}
+			c.restore();
+		},
+	};
+
 	chartInstance = new Chart(chartCanvas, {
 		type: 'line',
 		data: {
 			labels: historicalData.map((d) => new Date(d.date)),
 			datasets: [
 				{
-					label: s('worldTension.chaosIndex') || 'Chaos Index',
+					label: s('worldTension.title') || 'World Tension',
 					data: scores,
 					borderColor: getScoreColor(scores[0] || score),
 					backgroundColor: 'transparent',
@@ -343,7 +401,10 @@ async function createChart() {
 						},
 						label: (context) => {
 							const value = context.parsed.y;
-							return `${s('worldTension.chaosIndex') || 'Chaos Index'}: ${value}°`;
+							const title = s('worldTension.title') || 'World Tension';
+							return value === null
+								? title
+								: `${title}: ${value}/100 · ${levelLabel(getTensionLevel(value))}`;
 						},
 					},
 				},
@@ -363,6 +424,7 @@ async function createChart() {
 					ticks: {
 						color: isDark ? '#6b7280' : '#9ca3af',
 						maxRotation: 0,
+						autoSkipPadding: 12,
 						font: { size: 10 },
 					},
 					border: {
@@ -370,14 +432,14 @@ async function createChart() {
 					},
 				},
 				y: {
-					beginAtZero: true,
+					min: 0,
 					max: 100,
 					grid: {
-						color: isDark ? 'rgba(55, 65, 81, 0.2)' : 'rgba(229, 231, 235, 0.6)',
+						display: false,
 					},
 					ticks: {
 						color: isDark ? '#6b7280' : '#9ca3af',
-						callback: (value) => `${value}°`,
+						callback: (value) => `${value}`,
 						font: { size: 10 },
 						stepSize: 25,
 					},
@@ -387,7 +449,7 @@ async function createChart() {
 				},
 			},
 		},
-		plugins: [],
+		plugins: [levelZones],
 	});
 
 	// Apply gradient after chart is created and layout is computed
@@ -441,7 +503,7 @@ function toggleExplanation() {
 		onclick={handleClick}
 		class="flex items-center gap-1.5 rounded-md ps-1.5 pe-0 py-2 sm:px-1.5 md:px-2 md:py-1.5 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-50"
 		style="font-size: var(--text-sm, 0.875rem)"
-		title="World Tension: {score}° - {getTemperatureText()}"
+		title="{s('worldTension.title') || 'World Tension'}: {score}/100 · {levelLabel(level)}"
 		aria-label="Show world tension details"
 	>
 		<!-- Simple status dot -->
@@ -449,7 +511,7 @@ function toggleExplanation() {
 
 		<!-- Text - hide description on mobile to prevent wrapping -->
 		<span class="whitespace-nowrap" style="font-size: var(--text-sm, 0.875rem)">
-			{score}°<span class="hidden sm:inline"> {getTemperatureText()}</span>
+			{score}<span class="hidden sm:inline">&nbsp;· {levelLabel(level)}</span>
 		</span>
 	</button>
 {/if}
@@ -501,43 +563,25 @@ function toggleExplanation() {
 				>
 					{#if !showExplanation}
 						<!-- Current Status -->
-						{@const animationKey = getWeatherAnimation()}
-						<div class="mb-6 flex items-center justify-between">
-							<div>
-								<div class="flex items-baseline gap-3">
-									<span class="text-4xl font-bold tabular-nums text-primary">{score}°</span>
-									<span class="text-lg font-medium text-primary-600">{getTemperatureText()}</span>
-								</div>
-								<p class="mt-1 text-sm text-primary-600">
-									{s('worldTension.updated') || 'Updated'}
-									{new Date(lastUpdated).toLocaleDateString('en-US', {
-										month: 'short',
-										day: 'numeric',
-										hour: 'numeric',
-										minute: '2-digit',
-									})}
-								</p>
+						<div class="mb-6">
+							<div class="flex items-baseline gap-3">
+								<span class="text-4xl font-bold tabular-nums text-primary"
+									>{score}<span class="text-lg font-medium text-primary-400">/100</span></span
+								>
+								<span class="text-lg font-medium text-primary-600">{levelLabel(level)}</span>
 							</div>
-							<div class="flex h-16 w-16 items-center justify-center">
-								<!-- Lottie Weather Animation -->
-								{#if LottieAnimation && weatherAnimations[animationKey]}
-									<LottieAnimation
-										animationData={weatherAnimations[animationKey]}
-										width={80}
-										height={80}
-										loop={true}
-										autoplay={true}
-										loopFrameOffset={animationKey === 'bigFire'
-											? 2
-											: animationKey === 'smallFire'
-												? 1
-												: 0}
-									/>
-								{:else}
-									<!-- Fallback loading state -->
-									<div class="h-14 w-14 animate-pulse rounded-full bg-primary-100"></div>
-								{/if}
-							</div>
+							{#if historyContext}
+								<p class="mt-1 text-sm font-medium text-primary-700">{contextText()}</p>
+							{/if}
+							<p class="mt-1 text-sm text-primary-600">
+								{s('worldTension.updated') || 'Updated'}
+								{new Date(lastUpdated).toLocaleDateString('en-US', {
+									month: 'short',
+									day: 'numeric',
+									hour: 'numeric',
+									minute: '2-digit',
+								})}
+							</p>
 						</div>
 
 						<!-- Progress Bar -->
@@ -576,6 +620,28 @@ function toggleExplanation() {
 								{/if}
 							</div>
 						</div>
+
+						<!-- Stories driving the score -->
+						{#if drivers.length > 0}
+							<div class="mb-6">
+								<h4 class="mb-2 text-sm font-medium text-primary-700">
+									{s('worldTension.driversTitle') || "What's driving it"}
+								</h4>
+								<ul class="space-y-1.5">
+									{#each drivers as driver (driver.url)}
+										<li>
+											<a
+												href={safeHref(driver.url)}
+												onclick={closeModal}
+												dir="auto"
+												class="focus-visible-ring rounded text-sm leading-snug text-primary-600 underline underline-offset-2 hover:text-primary-800 dark:hover:text-primary-200"
+												>{driver.title}</a
+											>
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
 
 						<!-- Historical Chart -->
 						{#if historicalData.length >= 2}
@@ -656,41 +722,29 @@ function toggleExplanation() {
 							<div class="space-y-5">
 								<!-- Scale Section -->
 								<div>
-									<div class="space-y-1 text-sm">
-										<div class="flex items-center gap-2">
-											<div class="h-2 w-2 rounded-full bg-blue-500"></div>
-											<span class="text-primary-600"
-												>{s('worldTension.scale.cool') ||
-													'0-20° Cool - Calm period, routine activity'}</span
-											>
-										</div>
-										<div class="flex items-center gap-2">
-											<div class="h-2 w-2 rounded-full bg-green-500"></div>
-											<span class="text-primary-600"
-												>{s('worldTension.scale.mild') ||
-													'21-40° Mild - Normal global tensions'}</span
-											>
-										</div>
-										<div class="flex items-center gap-2">
-											<div class="h-2 w-2 rounded-full bg-yellow-500"></div>
-											<span class="text-primary-600"
-												>{s('worldTension.scale.warm') || '41-60° Warm - Elevated concerns'}</span
-											>
-										</div>
-										<div class="flex items-center gap-2">
-											<div class="h-2 w-2 rounded-full bg-orange-500"></div>
-											<span class="text-primary-600"
-												>{s('worldTension.scale.hot') || '61-80° Hot - Serious situations'}</span
-											>
-										</div>
-										<div class="flex items-center gap-2">
-											<div class="h-2 w-2 rounded-full bg-red-500"></div>
-											<span class="text-primary-600"
-												>{s('worldTension.scale.burning') ||
-													'81-100° Burning - Extreme crisis (rare)'}</span
-											>
-										</div>
-									</div>
+									<h4 class="mb-2 text-sm font-medium text-primary-700">
+										{s('worldTension.scaleTitle') || 'A 0–100 scale, not a temperature'}
+									</h4>
+									<ul class="space-y-1.5 text-sm">
+										{#each TENSION_LEVELS as band (band.level)}
+											<li class="flex items-baseline gap-2">
+												<span
+													class="h-2 w-2 shrink-0 translate-y-[-1px] rounded-full {LEVEL_DOT_COLORS[
+														band.level
+													]}"
+												></span>
+												<span class="w-14 shrink-0 tabular-nums text-primary-500"
+													>{band.min}–{band.max}</span
+												>
+												<span class="text-primary-600">
+													<span class="block font-medium text-primary-700"
+														>{levelLabel(band.level)}</span
+													>
+													{scaleText(band.level)}
+												</span>
+											</li>
+										{/each}
+									</ul>
 								</div>
 
 								<!-- Methodology Section -->
@@ -700,42 +754,42 @@ function toggleExplanation() {
 									</h4>
 									<p class="text-sm text-primary-600">
 										{s('worldTension.methodologyIntro') ||
-											'The World Tension index is generated by AI analysis of current World news headlines. Rather than a fixed formula, it uses reasoning to evaluate global stability.'}
+											"Every edition, an AI model reads the World headlines and picks the one to three stories that matter most. It rates each one from 1 (routine) to 5 (extreme). The highest rating decides the level, and the model then picks a score within that level's range."}
 									</p>
 								</div>
 
 								<!-- Factors Section -->
 								<div>
 									<p class="mb-2 text-sm font-medium text-primary-700">
-										{s('worldTension.factorsTitle') || 'The AI considers four key factors:'}
+										{s('worldTension.factorsTitle') || 'How it rates stories'}
 									</p>
 									<ul class="space-y-2 text-sm text-primary-600">
 										<li class="flex gap-2">
 											<span class="text-primary-400">1.</span>
 											<span
 												>{s('worldTension.factor.novelty') ||
-													'Novelty — New crises or escalations are weighted more heavily than ongoing situations that are already "priced in."'}</span
+													'It rates what happened today, not the background. A war that carries on as it has been counts as a 2, not as an escalation.'}</span
 											>
 										</li>
 										<li class="flex gap-2">
 											<span class="text-primary-400">2.</span>
 											<span
 												>{s('worldTension.factor.worstCase') ||
-													'Proximity to worst case — How close events are to catastrophic outcomes, with nuclear/WMD situations given outsized weight.'}</span
+													'Threats, troop movements and sanctions stay low until force is actually used.'}</span
 											>
 										</li>
 										<li class="flex gap-2">
 											<span class="text-primary-400">3.</span>
 											<span
 												>{s('worldTension.factor.reversibility') ||
-													'Reversibility — Irreversible actions (invasions, loss of life) are weighted more than reversible ones (sanctions, rhetoric).'}</span
+													'Only a direct conflict between nuclear powers, or the use of weapons of mass destruction, reaches the top of the scale.'}</span
 											>
 										</li>
 										<li class="flex gap-2">
 											<span class="text-primary-400">4.</span>
 											<span
 												>{s('worldTension.factor.scope') ||
-													'Scope of impact — Global systemic risks, economic contagion, and alliance triggers are weighed against localized events.'}</span
+													"Each edition is scored three times and the middle result is kept, so a single borderline call can't swing the number."}</span
 											>
 										</li>
 									</ul>
@@ -748,7 +802,7 @@ function toggleExplanation() {
 									</h4>
 									<p class="text-sm text-primary-600">
 										{s('worldTension.consistencyText') ||
-											"Between alarming headlines, doomscrolling, and 24/7 news cycles, it can feel like the world is constantly on fire. This index aims to provide a grounded perspective. Often, things aren't as bad as they feel."}
+											'With alarming headlines and a 24/7 news cycle, it can feel like the world is always on fire. This index is meant to put the day in proportion. Most days are calmer than the headlines make them feel.'}
 									</p>
 								</div>
 							</div>
