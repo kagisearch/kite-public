@@ -1041,6 +1041,7 @@ feeds = {
         "https://theweek.com/feeds.xml",
         "https://time.com/world/feed",
         "https://www.timesofisrael.com/feed/",
+        "https://unfoldthenews.com/feed.xml",
         "https://www.voanews.com/api/",
         "https://www.wsws.org/en/rss.xml",
         "https://www.youtube.com/feeds/videos.xml?channel_id=UCQfwfsi5VrQ8yKZ-UWmAEFg",
