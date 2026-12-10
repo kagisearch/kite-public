@@ -1457,6 +1457,7 @@
       "zh-Hant": "人工智慧"
     },
     "feeds": [
+      "https://www.aiaffairs.com/feed/",
       "http://ai.stanford.edu/blog/feed.xml",
       "https://www.aisnakeoil.com/feed.xml",
       "https://www.alignmentforum.org/feed.xml",
