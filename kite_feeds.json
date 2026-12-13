@@ -15276,6 +15276,38 @@
       "https://www.vox.com/rss/russia-ukraine/index.xml"
     ]
   },
+  "United Arab Emirates": {
+    "category_type": "topic",
+    "source_language": "en",
+    "display_names": {
+      "en": "United Arab Emirates",
+      "ar": "الإمارات العربية المتحدة",
+      "ca": "Emirats Àrabs Units",
+      "de": "Vereinigte Arabische Emirate",
+      "es": "Emiratos Árabes Unidos",
+      "et": "Araabia Ühendemiraadid",
+      "fr": "Émirats arabes unis",
+      "he": "איחוד האמירויות הערביות",
+      "hi": "संयुक्त अरब अमीरात",
+      "it": "Emirati Arabi Uniti",
+      "ja": "アラブ首長国連邦",
+      "ko": "아랍에미리트",
+      "nl": "Verenigde Arabische Emiraten",
+      "pt": "Emirados Árabes Unidos",
+      "ru": "Объединённые Арабские Эмираты",
+      "uk": "Об'єднані Арабські Емірати",
+      "zh-Hans": "阿拉伯联合酋长国",
+      "zh-Hant": "阿拉伯聯合大公國"
+    },
+    "feeds": [
+      "https://www.aljazeera.com/xml/rss/all.xml",
+      "https://www.arabianbusiness.com/feed",
+      "https://gulfnews.com/feed",
+      "https://www.theguardian.com/world/united-arab-emirates/rss",
+      "https://www.thenationalnews.com/arc/outboundfeeds/rss/category/news/?outputType=xml",
+      "https://www.wam.ae/en/rss/feed/g4t8diw90q?slug=english-rss-viewnull&vsCode=avs-002-1jc73h1izx3w&type=rss"
+    ]
+  },
   "USA | Austin, TX": {
     "category_type": "topic",
     "source_language": "en",
