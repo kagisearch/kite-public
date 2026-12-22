@@ -1501,6 +1501,7 @@
       "https://www.lesswrong.com/feed.xml?view=curated-rss",
       "https://machinelearningmastery.com/blog/feed/",
       "https://www.microsoft.com/en-us/research/feed/",
+      "https://newruntime.com/rss.xml",
       "https://news.google.com/atom/search?hl=en-US&gl=US&ceid=US%3Aen&oc=11&q=large%20language%20models",
       "https://news.google.com/atom/search?q=AGI&hl=en-US&gl=US&ceid=US:en",
       "https://news.google.com/atom/search?q=AI&hl=en-US&gl=US&ceid=US:en",
