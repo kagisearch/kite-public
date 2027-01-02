@@ -15322,7 +15322,6 @@
       "https://news.google.com/rss/search?q=site%3Ahindustantimes.com+%28intitle%3AUAE+OR+intitle%3AEmirati+OR+intitle%3ADubai+OR+intitle%3A%22Abu+Dhabi%22+OR+intitle%3ASharjah%29+when%3A7d&hl=en-US&gl=US&ceid=US:en",
       "https://news.google.com/rss/search?q=site%3Amathrubhumi.com+%28intitle%3AUAE+OR+intitle%3AEmirati+OR+intitle%3ADubai+OR+intitle%3A%22Abu+Dhabi%22+OR+intitle%3ASharjah%29+when%3A7d&hl=en-US&gl=US&ceid=US:en",
       "https://news.google.com/rss/search?q=site%3Asharjah24.ae+%28intitle%3AUAE+OR+intitle%3AEmirati+OR+intitle%3ADubai+OR+intitle%3A%22Abu+Dhabi%22+OR+intitle%3ASharjah%29+when%3A7d&hl=en-US&gl=US&ceid=US:en",
-      "https://news.google.com/rss/search?q=site%3Athenationalnews.com%2Fnews%2Fuae+when%3A7d&hl=en-US&gl=US&ceid=US:en",
       "https://news.google.com/rss/search?q=site%3Atimeoutdubai.com+%28intitle%3AUAE+OR+intitle%3AEmirati+OR+intitle%3ADubai+OR+intitle%3A%22Abu+Dhabi%22+OR+intitle%3ASharjah%29+when%3A7d&hl=en-US&gl=US&ceid=US:en",
       "https://news.google.com/rss/search?q=site%3Atimesofindia.indiatimes.com+%28intitle%3AUAE+OR+intitle%3AEmirati+OR+intitle%3ADubai+OR+intitle%3A%22Abu+Dhabi%22+OR+intitle%3ASharjah%29+when%3A7d&hl=en-US&gl=US&ceid=US:en",
       "https://news.google.com/rss/search?q=site%3Atimesofisrael.com+%28intitle%3AUAE+OR+intitle%3AEmirati+OR+intitle%3ADubai+OR+intitle%3A%22Abu+Dhabi%22+OR+intitle%3ASharjah%29+when%3A7d&hl=en-US&gl=US&ceid=US:en",
@@ -15331,6 +15330,7 @@
       "https://www.dubaichronicle.com/feed/",
       "https://www.emirates247.com/rss/mobile/v2/uae.rss",
       "https://www.khaleejtimes.com/api/v1/collections/uae.rss",
+      "https://www.thenationalnews.com/arc/outboundfeeds/rss/category/news/uae/?outputType=xml",
       "https://www.wam.ae/en/rss/feed/g53kqmcd7t?slug=uae-news&vsCode=avs-001-1jc8icryj4wi&type=rss"
     ]
   },
